@@ -11,18 +11,18 @@ Create a purchase register with one **Coffee beans** entry worth **12.50**.
 
 ## Before you begin
 
-Use macOS 12 or later, or Linux with glibc 2.28 or later, on ARM64 or x86-64. Have a terminal, a browser, and [uv](https://docs.astral.sh/uv/) available (`uv --version`). Allow internet access for downloads. The launcher prepares Python 3.14.7 and Core automatically.
+Use macOS 12 or later, or Linux with glibc 2.28 or later, on ARM64 or x86-64. Have a terminal, a browser, and [uv](https://docs.astral.sh/uv/) available (`uv --version`). Allow internet access for downloads. The launcher prepares Python and Core automatically.
 
 <Steps>
 
 1. **Install Toolframe.**
 
    ```sh
-   uv tool install 'toolframe==0.8.6'
+   uv tool install toolframe@latest
    toolframe --version
    ```
 
-   The version command prints `toolframe 0.8.6`. If your shell cannot find `toolframe`, run `uv tool update-shell`, open a new terminal, and try again.
+   If Toolframe is already installed, update it with `uv tool upgrade toolframe`. If your shell cannot find `toolframe`, run `uv tool update-shell`, open a new terminal, and try again.
 
 2. **Create and start the application.**
 

@@ -166,7 +166,7 @@ With the tutorial application running and your terminal in the package directory
 install SQLite, update and validate the candidate, then reload it.
 
 ```sh
-toolframe --home ../word-count-app plugin add pypi:toolframe-sql-sqlite==0.4.2 --enable
+toolframe --home ../word-count-app plugin add pypi:toolframe-sql-sqlite --enable
 toolframe --home ../word-count-app plugin update word-count --source ./dist/toolframe_word_count-0.1.0-py3-none-any.whl
 toolframe --home ../word-count-app plugin validate word-count --runtime
 toolframe --home ../word-count-app plugin reload word-count
