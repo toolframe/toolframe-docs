@@ -7,7 +7,7 @@ Use `object-store-s3` to keep uploaded and generated content in an S3 or compati
 
 ## Connect an existing bucket
 
-Create a private bucket and supply credentials through the AWS credential chain available to the Toolframe host. The provider constructs its client with Boto3. Supply credentials through the runtime environment or credential provider. Keep them outside serializable plugin configuration.
+Create a private bucket and give the Toolframe host access through Boto3’s credential chain. If you use environment credentials, see the [plugin environment variables](../../reference/environment/#plugins-and-providers).
 
 Stop the application, then merge these entries into `toolframe.toml`. Replace the bucket and region.
 

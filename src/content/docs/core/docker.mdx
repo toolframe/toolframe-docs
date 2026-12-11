@@ -106,3 +106,5 @@ You can also recreate the container. Stop it, run `docker rm toolframe-demo`, th
 | `ghcr.io/toolframe/toolframe:distroless` | Core and managed Python, with no system shell or Git | Deployments using plugins and dependencies available as wheels |
 
 Both tags support Linux ARM64 and x86-64. The shell-free `docker exec ... toolframe` commands above work with either tag. For distroless, prepare required wheels before deployment if your plugin's installation would need Git or system build tools.
+
+For the paths and package caches the images set, see [Launcher and Core environment variables](../../reference/environment/#launcher-and-core).

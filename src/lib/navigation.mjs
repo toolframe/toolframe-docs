@@ -51,6 +51,10 @@ export const sidebar = [
       ]),
     ],
   },
+  {
+    label: 'Reference',
+    items: [{ slug: 'reference/environment', label: 'Environment variables' }],
+  },
 ];
 
 export function sidebarSlugs(items = sidebar) {

@@ -1,0 +1,69 @@
+---
+title: Environment variables
+description: Look up environment settings for the Toolframe launcher, Core, the SDK, and public plugins, including their defaults and which process reads them.
+---
+
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import EnvironmentReference from '../../../components/EnvironmentReference.astro';
+import CoreEnvironment from '../../../partials/environment/core.mdx';
+import SdkEnvironment from '../../../partials/environment/sdk.mdx';
+import PluginEnvironment from '../../../partials/environment/plugins.mdx';
+
+Find a variable by name to see who reads it and what happens when you leave it unset. To try a setting, follow the [shell or Docker example](#set-a-variable).
+
+<EnvironmentReference>
+
+<section>
+
+## Launcher and Core
+
+<CoreEnvironment />
+
+</section>
+
+<section>
+
+## SDK and telemetry
+
+<SdkEnvironment />
+
+</section>
+
+<section>
+
+## Plugins and providers
+
+<PluginEnvironment />
+
+</section>
+
+</EnvironmentReference>
+
+## Set a variable
+
+To see informational messages in Core’s default terminal output, start it with `TOOLFRAME_LOGGING_LEVEL=INFO`.
+
+<Tabs>
+  <TabItem label="Local shell">
+
+  Run this from the directory containing your application home.
+
+  ```sh
+  TOOLFRAME_LOGGING_LEVEL=INFO toolframe --home ./my-app serve
+  ```
+
+  The assignment applies to this invocation. The next time you start the app, Core uses the logging level in `toolframe.toml`, or `WARNING` if you have not configured one.
+
+  </TabItem>
+  <TabItem label="Docker">
+
+  Save this line in a file named `toolframe.env`.
+
+  ```dotenv title="toolframe.env"
+  TOOLFRAME_LOGGING_LEVEL=INFO
+  ```
+
+  Add `--env-file ./toolframe.env` before the image name in the [Docker guide’s start command](../../core/docker/). Docker reads the file when it creates the container. To change the value later, recreate the container with the same application volume.
+
+  </TabItem>
+</Tabs>

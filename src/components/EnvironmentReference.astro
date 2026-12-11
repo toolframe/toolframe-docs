@@ -1,0 +1,127 @@
+<toolframe-environment>
+  <div class="lookup" data-pagefind-ignore hidden>
+    <label>
+      Filter by variable name
+      <input type="search" placeholder="e.g. TOOLFRAME_LOGGING" autocomplete="off" spellcheck="false" />
+    </label>
+    <output aria-live="polite"></output>
+  </div>
+  <div class="tables"><slot /></div>
+</toolframe-environment>
+
+<script>
+  class EnvironmentReference extends HTMLElement {
+    #listeners?: AbortController;
+
+    connectedCallback() {
+      const lookup = this.querySelector<HTMLElement>('.lookup')!;
+      const input = lookup.querySelector('input')!;
+      const status = lookup.querySelector('output')!;
+      const rows = Array.from(this.querySelectorAll<HTMLTableRowElement>('tbody tr'), (row) => ({
+        row,
+        name: row.cells[0]?.textContent?.toLowerCase() ?? '',
+      }));
+      const groups = this.querySelectorAll<HTMLElement>('.tables section, .tables table');
+
+      function filter() {
+        const query = input.value.trim().toLowerCase();
+        let matches = 0;
+        for (const { row, name } of rows) {
+          row.hidden = !name.includes(query);
+          if (!row.hidden) matches++;
+        }
+        for (const group of groups) {
+          group.hidden = Boolean(query) && !group.querySelector('tbody tr:not([hidden])');
+        }
+        status.textContent = query ? `${matches} matching ${matches === 1 ? 'entry' : 'entries'}` : '';
+      }
+
+      this.#listeners = new AbortController();
+      const { signal } = this.#listeners;
+      input.addEventListener('input', filter, { signal });
+      const revealTarget = () => {
+        const target = this.querySelector<HTMLElement>(':target');
+        if (target?.closest('[hidden]')) {
+          input.value = '';
+          filter();
+          target.scrollIntoView();
+        }
+      };
+      window.addEventListener('hashchange', revealTarget, { signal });
+      document.addEventListener('click', (event) => {
+        const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[href]');
+        // Selecting the current fragment again does not fire hashchange.
+        if (link && link.href === location.href) revealTarget();
+      }, { signal });
+      lookup.hidden = false;
+      filter();
+    }
+
+    disconnectedCallback() {
+      this.#listeners?.abort();
+    }
+  }
+
+  if (!customElements.get('toolframe-environment')) {
+    customElements.define('toolframe-environment', EnvironmentReference);
+  }
+</script>
+
+<style>
+  toolframe-environment { display: block; }
+  .lookup { margin-block: 2rem; }
+  .lookup label {
+    display: block;
+    color: var(--sl-color-white);
+    font-weight: 600;
+  }
+  .lookup input {
+    display: block;
+    width: min(100%, 30rem);
+    margin-top: 0.375rem;
+    padding: 0.55rem 0.75rem;
+    color: var(--sl-color-text);
+    background: var(--sl-color-bg);
+    border: 1px solid var(--sl-color-gray-3);
+    border-radius: 0.375rem;
+    font: inherit;
+    font-weight: 400;
+  }
+  .lookup output { font-size: var(--sl-text-sm); }
+  .tables { container-type: inline-size; }
+  .tables :global(section + section) { margin-block-start: 2rem; }
+  .tables :global(table) {
+    display: table;
+    width: 100%;
+    table-layout: fixed;
+    font-size: var(--sl-text-sm);
+  }
+  .tables :global(:is(th, td)) { overflow-wrap: anywhere; vertical-align: top; }
+  .tables :global(th:first-child) { width: 34%; }
+  .tables :global(th:nth-child(2)) { width: 21%; }
+  .tables :global([hidden]), .lookup[hidden] { display: none; }
+
+  @container (max-width: 35rem) {
+    .tables :global(table), .tables :global(tbody) { display: block; }
+    .tables :global(thead) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .tables :global(tbody tr:not([hidden])) {
+      display: grid;
+      gap: 0.375rem;
+      padding-block: 0.875rem;
+      border-bottom: 1px solid var(--sl-color-hairline);
+    }
+    .tables :global(td) { display: block; padding: 0; border: 0; }
+    .tables :global(td:nth-child(2)::before) {
+      content: 'Default when unset';
+      margin-inline-end: 0.5em;
+      color: var(--sl-color-gray-2);
+      font-weight: 600;
+    }
+  }
+</style>
