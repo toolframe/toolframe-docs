@@ -20,7 +20,7 @@ export default defineConfig({
       customCss: ['./src/styles/site.css'],
       components: { MarkdownContent: './src/components/MarkdownContent.astro' },
       routeMiddleware: './src/starlightRouteData.ts',
-      favicon: '/favicon.svg',
+      favicon: '/favicon.png',
     }),
   ],
 });
