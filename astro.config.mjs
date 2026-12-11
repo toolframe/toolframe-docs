@@ -8,6 +8,8 @@ export default defineConfig({
   output: 'static',
   trailingSlash: 'always',
   publicDir: './build/public',
+  // Starlight's MDX components load Sätteri's native binding during prerendering.
+  vite: { ssr: { external: ['satteri'] } },
   integrations: [
     // Starlight enables the MDX integration and Pagefind search by default.
     starlight({
