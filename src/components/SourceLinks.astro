@@ -1,0 +1,19 @@
+---
+import EditLink from '@astrojs/starlight/components/EditLink.astro';
+import { pages } from '../lib/pages.mjs';
+
+const page = pages.find((page) => page.id === Astro.locals.starlightRoute.entry.id);
+---
+
+{page ? (
+  <div class="source-links print:hidden" data-pagefind-ignore>
+    <a href={page.sourceUrl}>View source</a>
+    <a href={page.editUrl}>Edit page</a>
+  </div>
+) : <EditLink />}
+
+<style>
+  .source-links { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
+  a { color: var(--sl-color-gray-2); text-underline-offset: 0.2em; }
+  a:hover { color: var(--sl-color-text-accent); }
+</style>
