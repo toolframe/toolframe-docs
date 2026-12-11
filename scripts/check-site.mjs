@@ -1,8 +1,9 @@
 import { readFile, readdir } from 'node:fs/promises';
-import { resolve, relative, extname } from 'node:path';
+import { resolve, extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parse } from 'parse5';
-import { SITE_BASE } from './content/constants.mjs';
+import { sidebarSlugs } from '../src/lib/navigation.mjs';
+import { SITE_BASE } from './site-path.mjs';
 
 const origin = 'https://toolframe.github.io';
 
@@ -16,10 +17,11 @@ async function filesIn(directory, prefix = '') {
   return files;
 }
 
-function walk(node, visit) {
-  visit(node);
-  for (const child of node.childNodes || []) walk(child, visit);
-  if (node.content) walk(node.content, visit);
+function walk(node, visit, inGuide = false) {
+  const inContent = inGuide || node.attrs?.some(({ name, value }) => name === 'class' && value.split(/\s+/).includes('sl-markdown-content'));
+  visit(node, inContent);
+  for (const child of node.childNodes || []) walk(child, visit, inContent);
+  if (node.content) walk(node.content, visit, inContent);
 }
 
 // A data URL may contain commas; separators after its descriptor still end a candidate.
@@ -44,7 +46,7 @@ function cssUrls(text) {
     .map((match) => match[1] ?? match[2] ?? match[3] ?? match[4]);
 }
 
-export async function checkSite({ root = process.cwd(), dist = resolve(root, 'dist'), manifest = resolve(root, 'build/pages.json'), base = `${SITE_BASE}/`, site = origin } = {}) {
+export async function checkSite({ root = process.cwd(), dist = resolve(root, 'dist'), expectedRoutes = sidebarSlugs(), base = `${SITE_BASE}/`, site = origin } = {}) {
   const errors = [];
   const fail = (page, target, reason) => errors.push(`${page} -> ${JSON.stringify(target)}: ${reason}`);
   base = `/${base.split('/').filter(Boolean).join('/')}/`;
@@ -72,11 +74,12 @@ export async function checkSite({ root = process.cwd(), dist = resolve(root, 'di
         if (node.tagName === 'a' && attrs.name) ids.add(attrs.name);
       });
       documents.set(file, ids);
-      walk(tree, (node) => {
+      walk(tree, (node, inContent) => {
         const attrs = Object.fromEntries((node.attrs || []).map(({ name, value }) => [name, value]));
         for (const name of ['href', 'src', 'poster', 'data']) {
           if (name in attrs && node.tagName !== 'base' && (name !== 'data' || node.tagName === 'object')) {
-            references.push({ file, target: attrs[name], from: documentBase });
+            const guideLink = inContent && node.tagName === 'a' && name === 'href';
+            references.push({ file, target: attrs[name], from: documentBase, guideLink });
           }
         }
         for (const name of ['srcset', 'imagesrcset']) {
@@ -112,26 +115,23 @@ export async function checkSite({ root = process.cwd(), dist = resolve(root, 'di
   }
   for (const ref of references) checkReference(ref);
 
-  let pages;
-  try {
-    pages = JSON.parse(await readFile(manifest, 'utf8'));
-    if (!Array.isArray(pages) || !pages.length) throw new Error('expected a nonempty page array');
-  } catch (error) { fail(relative(root, manifest), 'page manifest', error.message); pages = []; }
-  for (const page of pages) {
-    if (!page || typeof page.id !== 'string' || !page.id || page.id.split('/').some((part) => !part || part === '..' || part === '.')) {
-      fail(relative(root, manifest), page?.id, 'invalid page id');
-      continue;
-    }
-    const output = checkReference({ file: relative(root, manifest), target: `${base}${page.id}/` });
-    if (output && !documents.has(output)) fail(relative(root, manifest), page.id, 'source route is not an HTML page');
+  if (!documents.has('404.html')) fail('GitHub Pages', `${base}404.html`, 'missing error document');
+
+  for (const slug of expectedRoutes) {
+    const url = slug ? `${base}${slug}/` : base;
+    const file = checkReference({ file: 'sidebar', target: url });
+    if (file && !documents.has(file)) fail('sidebar', url, 'expected a guide in HTML');
   }
-  checkReference({ file: 'site', target: base });
-  checkReference({ file: 'site', target: `${base}plugins/` });
-  for (const page of pages.filter((page) => page && /^plugins\/[^/]+$/.test(page.id))) {
-    const target = `${base}${page.id}/`;
-    if (!references.some((ref) => ref.file === 'plugins/index.html' && (() => {
-      try { return new URL(ref.target, ref.from).pathname.replace(/\/$/, '') === target.replace(/\/$/, ''); } catch { return false; }
-    })())) fail('plugins/index.html', target, 'plugin missing from index links');
+
+  const directoryLinks = references
+    .filter((ref) => ref.file === 'plugins/index.html' && ref.guideLink)
+    .map((ref) => URL.parse(ref.target, ref.from))
+    .filter((url) => url?.origin === siteOrigin);
+  const linkedPlugins = new Set(directoryLinks.map((url) => url.pathname.replace(/\/$/, '')));
+  for (const file of documents.keys()) {
+    if (!/^plugins\/[^/]+\/index\.html$/.test(file)) continue;
+    const url = pageUrl(file).pathname;
+    if (!linkedPlugins.has(url.replace(/\/$/, ''))) fail('plugins/index.html', url, 'plugin missing from directory content');
   }
 
   const entry = 'pagefind/pagefind-entry.json';
@@ -155,7 +155,7 @@ export async function checkSite({ root = process.cwd(), dist = resolve(root, 'di
       }
     } catch (error) { fail(entry, 'search index', error.message); }
   }
-  return { errors, pages: documents.size, references: references.length, sourcePages: pages.length };
+  return { errors, pages: documents.size, references: references.length, guideCount: documents.size - Number(documents.has('404.html')) };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
@@ -164,7 +164,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       console.error(`Static site validation failed (${result.errors.length}):\n${result.errors.join('\n')}`);
       process.exitCode = 1;
     } else {
-      console.log(`Validated ${result.pages} HTML pages, ${result.sourcePages} source routes and ${result.references} references, including the plugin index and Pagefind assets.`);
+      console.log(`Validated ${result.pages} HTML pages, ${result.guideCount} guides and ${result.references} references, including the plugin index and Pagefind assets.`);
       const { checkPreview } = await import('./check-preview.mjs');
       const preview = await checkPreview();
       console.log(`Previewed the homepage, plugin index and SDK guide under ${SITE_BASE}/; Pagefind ${JSON.stringify(preview.query)} returned ${preview.sdkRoutes.join(', ')} (HTTP 200).`);

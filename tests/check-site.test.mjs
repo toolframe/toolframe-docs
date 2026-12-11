@@ -3,20 +3,21 @@ import { mkdtemp, mkdir, writeFile, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve, dirname } from 'node:path';
 import { findPackageJSON } from 'node:module';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import { checkSite, srcsetUrls } from '../scripts/check-site.mjs';
+import { checkSite as validateSite, srcsetUrls } from '../scripts/check-site.mjs';
 import { checkPreview } from '../scripts/check-preview.mjs';
+
+const checkSite = (options) => validateSite({ expectedRoutes: ['', 'core', 'plugins', 'plugins/web'], ...options });
 
 async function fixture(t, changes = {}) {
   const root = await mkdtemp(resolve(tmpdir(), 'check-site-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const files = {
-    'build/pages.json': JSON.stringify([{ id: 'core' }, { id: 'plugins/web' }]),
     'dist/index.html': '<a href="/toolframe-docs/plugins/">Plugins</a>',
-    'dist/plugins/index.html': '<a href="/toolframe-docs/plugins/web/">Web</a>',
+    'dist/404.html': '<main>Page not found</main>',
+    'dist/plugins/index.html': '<main><article class="sl-markdown-content"><a href="/toolframe-docs/plugins/web/">Web</a></article></main>',
     'dist/plugins/web/index.html': '<h1 id="web">Web</h1>',
     'dist/core/index.html': `<html lang="en"><head><title>Core</title><link rel="stylesheet" href="../assets/site.css?v=1"></head><body data-pagefind-body>
       <h1 id="core">Core documentation</h1><h2 id="安裝">Installation</h2>
@@ -54,8 +55,8 @@ test('validates Pages paths, directory indexes, files, queries, encoded fragment
   const root = await fixture(t);
   const result = await checkSite({ root });
   assert.deepEqual(result.errors, []);
-  assert.equal(result.pages, 4);
-  assert.equal(result.sourcePages, 2);
+  assert.equal(result.pages, 5);
+  assert.equal(result.guideCount, 4);
   assert.ok(result.references > 15);
 });
 
@@ -86,20 +87,21 @@ test('checks fragments after queries and handles legacy anchors and text fragmen
   assert.match(errors[0], /core\/index.html -> "\.\.\/plugins\/web\/\?q=1#gone": missing fragment in plugins\/web\/index.html/);
 });
 
-test('requires every manifest route and each plugin on the plugin index', async (t) => {
-  const root = await fixture(t, { 'build/pages.json': '[{"id":"core"},{"id":"plugins/web"},{"id":"sdk/guide"}]', 'dist/plugins/index.html': '<h1>Plugins</h1>' });
-  const { errors } = await checkSite({ root });
-  assert.ok(errors.some((error) => error.includes('build/pages.json -> "/toolframe-docs/sdk/guide/": missing output file')));
-  assert.ok(errors.some((error) => error.includes('plugins/index.html -> "/toolframe-docs/plugins/web/": plugin missing from index links')));
+test('detects a missing guide and a plugin linked only from navigation or pagination', async (t) => {
+  const root = await fixture(t, {
+    'dist/plugins/index.html': '<nav><a href="./web/">Web</a></nav><main><article class="sl-markdown-content">Plugins</article><footer><a href="./web/">Next</a></footer></main>',
+  });
+  const { errors } = await checkSite({ root, expectedRoutes: ['sdk/guide'] });
+  assert.ok(errors.some((error) => error.includes('sidebar -> "/toolframe-docs/sdk/guide/": missing output file')));
+  assert.ok(errors.some((error) => error.includes('plugin missing from directory content')));
 });
 
-test('requires the manifest, landing pages and Pagefind index data', async (t) => {
-  const root = await fixture(t, { 'build/pages.json': '{}', 'dist/index.html': null, 'dist/plugins/index.html': null, 'dist/pagefind/index/en_fixture.pf_index': null, 'dist/pagefind/pagefind.en_fixture.pf_meta': null });
+test('requires landing pages, the GitHub Pages error document and Pagefind index data', async (t) => {
+  const root = await fixture(t, { 'dist/index.html': null, 'dist/plugins/index.html': null, 'dist/404.html': null, 'dist/404/index.html': 'Nested route', 'dist/pagefind/index/en_fixture.pf_index': null, 'dist/pagefind/pagefind.en_fixture.pf_meta': null });
   const { errors } = await checkSite({ root });
-  assert.ok(errors.some((error) => error.includes('expected a nonempty page array')));
-  assert.ok(errors.some((error) => error.includes('site -> "/toolframe-docs/": missing output file')));
+  assert.ok(errors.some((error) => error.includes('sidebar -> "/toolframe-docs/": missing output file')));
+  assert.ok(errors.some((error) => error.includes('404.html": missing error document')));
   assert.ok(errors.some((error) => error.includes('missing Pagefind index data')));
-  assert.ok(errors.some((error) => error.includes('missing Pagefind metadata')));
 });
 
 test('separates srcset candidates while preserving data URLs', () => {
@@ -137,11 +139,10 @@ test('CLI exits unsuccessfully and identifies the broken page and target', async
 });
 
 
-test('previews the real base and searches SDK source routes with overridden slugs, then closes the server', async (t) => {
+test('serves authored guides at the project base and opens a live SDK search result', async (t) => {
   const root = await fixture(t, {
     'astro.config.mjs': "export default { base: '/toolframe-docs', output: 'static' };",
-    'build/pages.json': JSON.stringify([{ id: 'reference/renamed', source: 'sdk', sourcePath: 'docs/contracts.md' }]),
-    'dist/reference/renamed/index.html': '<html lang="en"><head><title>SDK reference</title></head><body data-pagefind-body><h1>SDK reference</h1><p>PluginDefinition describes a plugin.</p></body></html>',
+    'dist/sdk/authoring/index.html': '<html lang="en"><head><title>SDK reference</title></head><body data-pagefind-body><h1>SDK reference</h1><p>PluginDefinition describes a plugin.</p></body></html>',
   });
   await rm(resolve(root, 'dist/pagefind'), { recursive: true });
   const packagePath = findPackageJSON('pagefind', import.meta.resolve('@astrojs/starlight'));
@@ -149,12 +150,12 @@ test('previews the real base and searches SDK source routes with overridden slug
   const pagefind = await import(pathToFileURL(resolve(dirname(packagePath), main)));
   const { index } = await pagefind.createIndex();
   t.after(() => pagefind.close());
-  await index.addHTMLFile({ url: '/reference/renamed/', content: await readFile(resolve(root, 'dist/reference/renamed/index.html'), 'utf8') });
+  await index.addHTMLFile({ url: '/sdk/authoring/', content: await readFile(resolve(root, 'dist/sdk/authoring/index.html'), 'utf8') });
   await index.writeFiles({ outputPath: resolve(root, 'dist/pagefind') });
   const result = await checkPreview({ root });
-  assert.deepEqual(result.sdkRoutes, ['/toolframe-docs/reference/renamed/']);
+  assert.deepEqual(result.sdkRoutes, ['/toolframe-docs/sdk/authoring/']);
   await assert.rejects(fetch(`${result.origin}/toolframe-docs/`, { signal: AbortSignal.timeout(1000) }));
-  await assert.rejects(checkPreview({ root, query: 'NotAnIndexedWord' }), /returned no SDK route/);
+  await assert.rejects(checkPreview({ root, query: 'NotAnIndexedWord' }), /returned no SDK guide/);
   await writeFile(resolve(root, 'astro.config.mjs'), "export default { base: '/incorrect', output: 'static' };");
   await assert.rejects(checkPreview({ root }), /Preview: \/toolframe-docs\/ expected HTML 200/);
 });

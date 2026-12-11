@@ -1,0 +1,48 @@
+---
+title: Choose a plugin
+description: Choose a Toolframe plugin by what your application needs to show, store, protect, or do in the background.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Start with the job your application needs to do. A **business plugin** defines the actions people can take. A **provider plugin** supplies a capability that those actions use. For example, [Entry Register](./entry-register/) defines what an entry is, while [SQLite](./sql-sqlite/) keeps its rows between runs.
+
+<Aside title="Trying Toolframe for the first time?">
+The [first-app guide](../core/quick-start/) installs a working combination. Follow it to create a record before choosing providers for your own app.
+</Aside>
+
+## Give people or clients an interface
+
+| If you want to… | Choose |
+| --- | --- |
+| Serve an HTML application with its scripts and styles | [Web](./web/) |
+| Put a Python form or data table in the shared dashboard | [Streamlit Dashboard](./streamlit-dashboard/) |
+| Let an MCP client call tools declared by your plugins | [FastMCP](./fastmcp/) |
+| Publish human-readable usage text that agents can discover | [llms.txt](./llms-txt/) |
+
+A single app can offer several interfaces. A dashboard user can add a row while an MCP client lists rows through a read-only tool.
+
+## Choose where data lives
+
+| Data | On one machine | With an external service |
+| --- | --- | --- |
+| Rows a plugin queries and updates | [SQLite](./sql-sqlite/) | [PostgreSQL](./sql-postgres/) |
+| Files or other binary objects a plugin saves by key | [Local object storage](./object-store-local/) | [S3 object storage](./object-store-s3/) |
+
+For a receipt app, the amount and date fit in a SQL row. Its scanned image fits in an object store. Choosing a provider changes where that kind of data is kept.
+
+## Decide how callers sign in
+
+[Auth](./auth/) manages local passwords and sessions. Pick an entrance according to who needs access.
+
+- For people using the dashboard, [Dashboard Auth](./dashboard-auth/) supplies the password sign-in flow.
+- For an MCP client, [MCP Auth](./mcp-auth/) lets an operator issue a bearer key.
+- To use an existing identity provider, [OIDC Auth](./oidc-auth/) supports browser sign-in and delegated OAuth access for clients.
+
+## Run and recover work
+
+| When your app needs to… | Choose |
+| --- | --- |
+| Queue work and let workers claim and complete it | [Jobs](./jobs/) |
+| Keep a durable history of events reported by a plugin | [Audit](./audit/) |
+| Create a recovery archive of a stopped application | [Backup](./backup/) |

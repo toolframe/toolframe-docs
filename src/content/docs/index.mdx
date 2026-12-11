@@ -1,0 +1,54 @@
+---
+title: What is Toolframe?
+description: Follow a record from a dashboard form to a SQLite database to see how Toolframe runs a Python app made of plugins.
+---
+
+import { CardGrid, LinkButton, LinkCard, Tabs, TabItem } from '@astrojs/starlight/components';
+
+Toolframe runs Python applications made of plugins. **Toolframe Core** starts each plugin and connects its services, so a form can save a record without knowing which database the app uses.
+
+Try **Entry Register**, a starter app with a form and a table. You’ll record a purchase in your browser, see the total, and find the row again after a restart.
+
+<LinkButton href="./core/quick-start/" icon="right-arrow">Run your first app</LinkButton>
+
+## How a purchase is saved
+
+What happens when you choose **Add entry**? Follow this purchase from the form to the database.
+
+<div class="entry-example">
+<div class="entry-record not-content">
+  <span>Example purchase</span>
+  <dl>
+    <div><dt>Label</dt><dd>Coffee beans</dd></div>
+    <div><dt>Value</dt><dd>12.50</dd></div>
+  </dl>
+</div>
+
+<Tabs>
+  <TabItem label="Dashboard">
+
+  **Collect the input.** Streamlit Dashboard shows the form supplied by Entry Register. Choosing **Add entry** sends the label and value to Entry Register’s `create_entry` method. [See how dashboard pages work](./plugins/streamlit-dashboard/).
+
+  </TabItem>
+  <TabItem label="Entry Register">
+
+  **Validate the entry.** Entry Register checks that the label contains text and the value is a finite number. A label made up of spaces fails that check. A valid entry goes to the plugin’s SQL store. [Edit or list entries](./plugins/entry-register/).
+
+  </TabItem>
+  <TabItem label="SQLite">
+
+  **Keep the record.** SQLite writes the row to Entry Register’s database in the application home. The dashboard reads it back and shows a total of **12.50**. Restart the same app and the purchase is still there. [Check the SQLite provider](./plugins/sql-sqlite/).
+
+  </TabItem>
+</Tabs>
+</div>
+
+For another view of the purchase, connect a client that speaks the **Model Context Protocol (MCP)**. Entry Register offers a read-only tool that lists the newest entries, including the row you just added. [Connect an MCP client](./plugins/fastmcp/).
+
+## Choose what to do next
+
+<CardGrid>
+  <LinkCard title="Understand the host" href="./core/" description="See what lives in the application home and what happens when Core starts a plugin." />
+  <LinkCard title="Choose a plugin" href="./plugins/" description="Find the provider for a web page, a database, sign-in, or a background job." />
+  <LinkCard title="Write a plugin" href="./sdk/authoring/" description="Give a Python package a service that another part of the application can call." />
+</CardGrid>

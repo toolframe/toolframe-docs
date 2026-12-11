@@ -1,18 +1,17 @@
 # Toolframe Docs
 
-Toolframe Docs builds a searchable reference for Toolframe Core, the SDK, and public plugins. Each package owns its Markdown, MDX, and illustrations. This site records the source revisions and publishes their guides together using Astro and Starlight.
+Toolframe Docs teaches you to run a Python application, build a plugin, and choose providers for interfaces, storage, and access. The guides are written in this repository and published as a static Astro Starlight site.
 
-## Quick start
+## Preview the site
 
-From a checkout of this repository, use Node.js 24.22.1 and pnpm 11.18.0.
+Use Node.js 24.22.1 and pnpm 11.18.0. Start the development server from the repository root.
 
 ```sh
-git submodule update --init --jobs 8
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open the local site at [localhost:4321/toolframe-docs/](http://localhost:4321/toolframe-docs/). Full-text search is available in the production preview.
+Open [the local documentation](http://localhost:4321/toolframe-docs/). Editing a guide refreshes the development preview. To try full-text search, build and serve the production files.
 
 ```sh
 pnpm build
@@ -20,56 +19,26 @@ pnpm check:site
 pnpm preview
 ```
 
-## Edit a guide
+## Write a guide
 
-Use **Edit page** to open the file in its owning repository. A package's root README introduces that package. Guides keep their directory structure under its section.
+Add a Markdown or MDX file under [src/content/docs](src/content/docs). Set its frontmatter `title` and `description`. For example, `src/content/docs/core/quick-start.mdx` serves the guide at `/toolframe-docs/core/quick-start/`. Add its entry to the [sidebar](src/lib/navigation.mjs).
 
-| Source | Site path |
-| --- | --- |
-| `toolframe-core/README.md` | `/toolframe-docs/core/` |
-| `toolframe-sdk/docs/contracts.md` | `/toolframe-docs/sdk/contracts/` |
-| `toolframe-web/docs/authoring.md` | `/toolframe-docs/plugins/web/authoring/` |
+Start with something the reader wants to accomplish. Show one example and what they should see when it works. Link to the existing guide when a task already has instructions. Use a Starlight `Steps` list for a sequence, `Tabs` for alternatives, or an `Aside` for a decision the reader needs to make at that point. The [first-app tutorial](src/content/docs/core/quick-start.mdx) and [plugin directory](src/content/docs/plugins/index.mdx) illustrate the two main page types.
 
-Markdown and MDX can share a directory. A page takes its title from frontmatter or its first H1. Use a leading underscore for MDX fragments inside `docs/`, for example `docs/_partials/example.mdx`. Other pages can import the fragment without giving it a published URL. Keep relative image and component imports alongside their source files. MDX also supports Starlight components, Astro modules such as `astro:assets`, and packages declared in this site's `package.json`.
+Use relative links between guides, resolved from the published page's directory. Keep screenshot assets under `src/assets/` and give each image alt text describing what readers should recognize.
 
-Links between published guides open the matching version on this site. An explicit GitHub link to a guide that exists only on an upstream branch keeps its original URL.
+## Verify product behavior
 
-To set a different title or resolve a route collision, add an entry to `source-overrides.json` in the root of this repository. Key each entry by source and original file path. Both fields are optional. A `title` takes precedence over the source title. A `slug` sets the path within the source's section and updates links to that page.
-
-```json
-{
-  "sdk": {
-    "docs/contracts.md": { "title": "Plugin contracts", "slug": "reference/contracts" }
-  }
-}
-```
-
-This example publishes the guide at `/toolframe-docs/sdk/reference/contracts/`. Use lowercase letters, digits, and hyphens in each slash-separated segment.
-
-To preview uncommitted content, point a source key at your checkout. Paths in this example assume the two repositories are siblings.
+The [source pins](.gitmodules) identify the versions used to check examples. A normal site build reads the guides in this checkout. To inspect a package implementation while editing a guide, initialize its reference checkout.
 
 ```sh
-pnpm dev --source sdk=../toolframe-sdk
+git submodule update --init -- sources/plugins/web
 ```
 
-Restart the preview to import further changes from the source checkout. For a pinned build with existing checkouts in a different directory, pass `--workspace <directory>` to `pnpm build`. Each checkout must contain its recorded Git commit.
+After an upstream release, `pnpm docs:update plugins/web <tag-or-full-sha>` stages the new pin. Review it with `git diff --cached --submodule`, update the reference checkout, and exercise the affected examples. Commit the revised guide and its source pin together.
 
-## Update the published sources
+## Publish to GitHub Pages
 
-Git records the exact commit for each source listed in [.gitmodules](.gitmodules). After a package release, select its tag or full commit SHA, review the pointer change, and run the checks. The following example selects the Web provider's v0.1.1 release.
+Run `pnpm test`, `pnpm build`, and `pnpm check:site` before submitting a change. The site checks cover internal links, anchors, assets, plugin directory entries, and a live SDK search under the Pages project path.
 
-```sh
-pnpm docs:update plugins/web v0.1.1
-git diff --cached --submodule
-pnpm test
-pnpm build
-pnpm check:site
-```
-
-The update stages one Git pointer. After committing it, use `git submodule update --init` to bring local source checkouts to the recorded versions.
-
-To include another public plugin, add its Git submodule under `sources/plugins/<plugin-id>` using `plugins/<plugin-id>` as the submodule name. Record the intended release and commit the submodule configuration and pointer together. The importer picks up the root README and guides under `docs/`.
-
-## Publish with GitHub Pages
-
-In the `toolframe/toolframe-docs` repository, select **Settings → Pages → Source → GitHub Actions**. The [Pages workflow](.github/workflows/pages.yml) validates pull requests and deploys the checked `dist/` artifact from `main`. The project site is configured for `https://toolframe.github.io/toolframe-docs/`. The deployed files contain the pages, images, styles, scripts, and Pagefind index needed to serve the documentation on a static host.
+In the GitHub repository, select **Settings → Pages → Source → GitHub Actions**. The [Pages workflow](.github/workflows/pages.yml) checks pull requests and publishes the verified `dist/` artifact from `main` to `https://toolframe.github.io/toolframe-docs/`.

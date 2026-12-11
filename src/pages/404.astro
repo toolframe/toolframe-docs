@@ -1,0 +1,19 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+
+const home = import.meta.env.BASE_URL;
+---
+
+<StarlightPage frontmatter={{
+  title: 'Page not found',
+  description: 'Find a Toolframe guide by task or plugin.',
+  pagefind: false,
+  tableOfContents: false,
+  prev: false,
+  next: false,
+}}>
+  <p>
+    Open the <a href={home}>documentation home</a>, browse the
+    <a href={`${home}plugins/`}>plugin directory</a>, or search for the feature you need.
+  </p>
+</StarlightPage>

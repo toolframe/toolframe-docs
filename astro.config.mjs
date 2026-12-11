@@ -1,28 +1,24 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
-import { createSidebar, pages } from './src/lib/pages.mjs';
+import { sidebar } from './src/lib/navigation.mjs';
+import { SITE_BASE } from './scripts/site-path.mjs';
 
 export default defineConfig({
   site: 'https://toolframe.github.io',
-  base: '/toolframe-docs',
+  base: SITE_BASE,
   output: 'static',
   trailingSlash: 'always',
-  publicDir: './build/public',
   // Starlight's MDX components load Sätteri's native binding during prerendering.
   vite: { ssr: { external: ['satteri'] } },
   integrations: [
-    // Starlight enables the MDX integration and Pagefind search by default.
     starlight({
       title: 'Toolframe Docs',
-      markdown: { processedDirs: ['./build/content'] },
-      description: 'Build Python applications with Toolframe Core, the plugin SDK, and composable plugins.',
+      disable404Route: true,
+      description: 'Run a local Python application and build plugins for its interface, services, and storage.',
       social: [{ icon: 'github', label: 'Toolframe on GitHub', href: 'https://github.com/toolframe' }],
-      sidebar: createSidebar(pages),
+      sidebar,
       customCss: ['./src/styles/site.css'],
-      components: {
-        EditLink: './src/components/SourceLinks.astro',
-        MarkdownContent: './src/components/MarkdownContent.astro',
-      },
+      components: { MarkdownContent: './src/components/MarkdownContent.astro' },
       routeMiddleware: './src/starlightRouteData.ts',
       favicon: '/favicon.svg',
     }),
