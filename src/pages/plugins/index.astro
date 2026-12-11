@@ -1,7 +1,7 @@
 ---
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 import { LinkCard, CardGrid } from '@astrojs/starlight/components';
-import { pages, pluginGroups, pageHref } from '../../lib/pages.mjs';
+import { pages, pluginGroups, pageHref, sourceOverview } from '../../lib/pages.mjs';
 
 const summaries: Record<string, string> = {
   web: 'Serve web interfaces and HTTP routes.',
@@ -36,7 +36,7 @@ const groups = [...pluginGroups, { title: 'More plugins', ids: sources.filter((i
       <h2 id={group.title.toLowerCase().replace(/[^a-z]+/g, '-')}>{group.title}</h2>
       <CardGrid>
         {group.ids.map((id) => {
-          const entry = pages.find((page) => page.id === `plugins/${id}`) ?? pages.find((page) => page.source === `plugins/${id}`)!;
+          const entry = sourceOverview(`plugins/${id}`);
           return <LinkCard title={id} href={pageHref(entry.id, import.meta.env.BASE_URL)} description={summaries[id] ?? `Read the ${id} documentation.`} />;
         })}
       </CardGrid>
