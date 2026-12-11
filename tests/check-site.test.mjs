@@ -72,6 +72,37 @@ test('reports broken links, assets and CSS with their source file and target', a
   assert.ok(errors.some((error) => error.includes('assets/site.css -> "gone.svg"')));
 });
 
+test('matches desktop and mobile navigation to rendered heading labels, order and nesting', async (t) => {
+  const root = await fixture(t, { 'dist/404.html': '<article class="sl-markdown-content"><h2>Find a guide</h2></article>' });
+  const path = resolve(root, 'dist/core/index.html');
+  const article = '<article class="sl-markdown-content"><h2 id="setup">Set up</h2><section><h3 id="配置">Use <code>uv</code></h3></section><h2 id="run">Run</h2></article>';
+  const child = '<li><a href="#%E9%85%8D%E7%BD%AE">Use uv</a></li>';
+  const submenu = `<ul>${child}</ul>`;
+  const entries = `<li><a href="#setup">Set up</a>${submenu}</li><li><a href="#run">Run</a></li>`;
+  const menu = (tag, items) => `<${tag}><nav><ul>${items}</ul></nav></${tag}>`;
+  const desktop = menu('starlight-toc', entries);
+  const mobile = menu('mobile-starlight-toc', entries);
+  await writeFile(path, article + desktop + mobile);
+  const valid = await checkSite({ root });
+  assert.deepEqual(valid.errors, []);
+  assert.equal(valid.headingCount, 3);
+
+  const cases = [
+    [desktop.replace(submenu, '') + mobile, 'starlight-toc', 'found "Run"'],
+    [desktop + mobile.replace(submenu + '</li>', '</li>' + child), 'mobile-starlight-toc', 'found "Use uv" (#配置, depth 0)'],
+    [desktop + mobile.replace('>Use uv<', '>Use Python<'), 'mobile-starlight-toc', 'found "Use Python"'],
+    [desktop, 'mobile-starlight-toc', 'missing on-page navigation'],
+  ];
+  for (const [html, tag, reason] of cases) {
+    await writeFile(path, article + html);
+    const { errors } = await checkSite({ root });
+    assert.equal(errors.length, 1);
+    assert.ok(errors[0].includes(tag) && errors[0].includes(reason), errors[0]);
+  }
+  await writeFile(path, article.replace('id="配置"', 'id="setup"') + desktop + mobile);
+  assert.ok((await checkSite({ root })).errors.some((error) => error.includes('guide heading needs a unique ID')));
+});
+
 test('rejects missing or duplicated Pages base and broken srcset candidates', async (t) => {
   const root = await fixture(t, { 'dist/core/index.html': '<a href="/plugins/web/">No base</a><img src="/toolframe-docs/toolframe-docs/assets/image.svg" srcset="/toolframe-docs/assets/missing.svg 2x">' });
   const { errors } = await checkSite({ root });

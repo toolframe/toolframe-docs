@@ -13,9 +13,11 @@ Create a purchase register with one **Coffee beans** entry worth **12.50**. You 
 
 Use macOS 12 or later, or Linux with glibc 2.28 or later, on ARM64 or x86-64. Have a terminal, a browser, and [uv](https://docs.astral.sh/uv/) available (`uv --version`). Allow internet access for downloads. The launcher prepares Python and Core automatically.
 
+## Run Entry Register
+
 <Steps>
 
-1. **Install Toolframe.**
+1. ### Install Toolframe
 
    ```sh
    uv tool install toolframe@latest
@@ -24,7 +26,7 @@ Use macOS 12 or later, or Linux with glibc 2.28 or later, on ARM64 or x86-64. Ha
 
    If Toolframe is already installed, update it with `uv tool upgrade toolframe`. If your shell cannot find `toolframe`, run `uv tool update-shell`, open a new terminal, and try again.
 
-2. **Create and start the application.**
+2. ### Create and start the application
 
    Run these commands in the directory where you want to keep the application.
 
@@ -37,7 +39,7 @@ Use macOS 12 or later, or Linux with glibc 2.28 or later, on ARM64 or x86-64. Ha
 
    Port `0` chooses an available port. The template listens on `127.0.0.1`, keeping this example on your machine.
 
-3. **Open Entry Register.**
+3. ### Open Entry Register
 
    Open a second terminal in the same parent directory. Check that the application is ready.
 
@@ -53,7 +55,7 @@ Use macOS 12 or later, or Linux with glibc 2.28 or later, on ARM64 or x86-64. Ha
 
    Copy the printed session URL into your browser. It grants operator access, so keep it private. Select **Entry Register** in the sidebar if another page is open.
 
-4. **Add your first entry.**
+4. ### Add your first entry
 
    Under **Create entry**, enter `Coffee beans` in **Label** and `12.50` in **Value**, then select **Add entry**.
 

@@ -24,6 +24,54 @@ function walk(node, visit, inGuide = false) {
   if (node.content) walk(node.content, visit, inContent);
 }
 
+function labelText(element) {
+  let text = '';
+  walk(element, (node) => { if (node.nodeName === '#text') text += node.value; });
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+function checkGuideOutline(file, headings, menus, fail) {
+  if (!headings.length && !menus.size) return;
+  const levels = [2]; // Starlight's Overview can contain a leading subheading.
+  const seen = new Set();
+  const expected = headings.map(({ id, level, label }) => {
+    if (!id || seen.has(id)) fail(file, label, 'guide heading needs a unique ID');
+    seen.add(id);
+    while (levels.length && levels.at(-1) >= level) levels.pop();
+    levels.push(level);
+    return { id, label, depth: levels.length - 1 };
+  });
+
+  for (const tag of ['starlight-toc', 'mobile-starlight-toc']) {
+    const menu = menus.get(tag);
+    if (!menu) {
+      fail(file, tag, 'missing on-page navigation');
+      continue;
+    }
+    const entries = [];
+    walk(menu, (node) => {
+      if (node.tagName !== 'a') return;
+      const href = node.attrs.find((attr) => attr.name === 'href')?.value;
+      if (href === '#_top') return;
+      let id = href?.startsWith('#') ? href.slice(1) : '';
+      try { id = decodeURIComponent(id); } catch { /* checkReference reports malformed fragments. */ }
+      let depth = -1;
+      for (let parent = node.parentNode; parent !== menu; parent = parent.parentNode) {
+        if (parent.tagName === 'li') depth++;
+      }
+      entries.push({ id, label: labelText(node), depth });
+    });
+    for (let i = 0; i < Math.max(expected.length, entries.length); i++) {
+      const heading = expected[i];
+      const link = entries[i];
+      if (heading && link && heading.id === link.id && heading.label === link.label && heading.depth === link.depth) continue;
+      const describe = (item) => item ? `"${item.label}" (#${item.id}, depth ${item.depth})` : 'end of list';
+      fail(file, tag, `expected ${describe(heading)}, found ${describe(link)}`);
+      break;
+    }
+  }
+}
+
 // A data URL may contain commas; separators after its descriptor still end a candidate.
 export function srcsetUrls(value) {
   const urls = [];
@@ -56,14 +104,21 @@ export async function checkSite({ root = process.cwd(), dist = resolve(root, 'di
   const fileSet = new Set(files);
   const documents = new Map();
   const references = [];
+  let headingCount = 0;
   const pageUrl = (file) => new URL(`${base}${(file === 'index.html' || file.endsWith('/index.html')) ? file.slice(0, -10) : file}`, siteOrigin);
   for (const file of files) {
     if (extname(file) === '.html') {
       const tree = parse(await readFile(resolve(dist, file), 'utf8'));
       const ids = new Set();
+      const headings = [];
+      const menus = new Map();
       let documentBase = pageUrl(file);
-      walk(tree, (node) => {
+      walk(tree, (node, inContent) => {
         const attrs = Object.fromEntries((node.attrs || []).map(({ name, value }) => [name, value]));
+        if (inContent && /^h[2-6]$/.test(node.tagName)) {
+          headings.push({ id: attrs.id, label: labelText(node), level: Number(node.tagName[1]) });
+        }
+        if (node.tagName === 'starlight-toc' || node.tagName === 'mobile-starlight-toc') menus.set(node.tagName, node);
         if (node.tagName === 'base' && attrs.href) {
           try {
             documentBase = new URL(attrs.href, documentBase);
@@ -73,6 +128,10 @@ export async function checkSite({ root = process.cwd(), dist = resolve(root, 'di
         if (attrs.id) ids.add(attrs.id);
         if (node.tagName === 'a' && attrs.name) ids.add(attrs.name);
       });
+      if (file !== '404.html') {
+        checkGuideOutline(file, headings, menus, fail);
+        headingCount += headings.length;
+      }
       documents.set(file, ids);
       walk(tree, (node, inContent) => {
         const attrs = Object.fromEntries((node.attrs || []).map(({ name, value }) => [name, value]));
@@ -155,7 +214,7 @@ export async function checkSite({ root = process.cwd(), dist = resolve(root, 'di
       }
     } catch (error) { fail(entry, 'search index', error.message); }
   }
-  return { errors, pages: documents.size, references: references.length, guideCount: documents.size - Number(documents.has('404.html')) };
+  return { errors, pages: documents.size, headingCount, references: references.length, guideCount: documents.size - Number(documents.has('404.html')) };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
@@ -164,7 +223,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       console.error(`Static site validation failed (${result.errors.length}):\n${result.errors.join('\n')}`);
       process.exitCode = 1;
     } else {
-      console.log(`Validated ${result.pages} HTML pages, ${result.guideCount} guides and ${result.references} references, including the plugin index and Pagefind assets.`);
+      console.log(`Validated ${result.pages} HTML pages, ${result.guideCount} guides and ${result.references} references. Desktop and mobile navigation match all ${result.headingCount} guide headings.`);
       const { checkPreview } = await import('./check-preview.mjs');
       const preview = await checkPreview();
       console.log(`Previewed the homepage, plugin index and SDK guide under ${SITE_BASE}/; Pagefind ${JSON.stringify(preview.query)} returned ${preview.sdkRoutes.join(', ')} (HTTP 200).`);

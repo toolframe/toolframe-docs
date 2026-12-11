@@ -1,0 +1,48 @@
+---
+import TableOfContents from '@astrojs/starlight/components/TableOfContents.astro';
+---
+
+<toc-scroll-current><TableOfContents /></toc-scroll-current>
+
+<script>
+  class TocScrollCurrent extends HTMLElement {
+    #observer?: MutationObserver;
+    #listeners?: AbortController;
+
+    connectedCallback() {
+      const toc = this.querySelector('starlight-toc');
+      const scroller = this.closest<HTMLElement>('.right-sidebar');
+      if (!toc || !scroller) return;
+
+      const revealCurrent = () => {
+        const link = toc.querySelector<HTMLElement>('a[aria-current="true"]');
+        if (!link?.getClientRects().length) return;
+        const bounds = scroller.getBoundingClientRect();
+        // Starlight reserves this padding for the fixed site header.
+        const top = bounds.top + parseFloat(getComputedStyle(scroller).paddingTop);
+        const current = link.getBoundingClientRect();
+        if (current.top < top) scroller.scrollTop += Math.floor(current.top - top);
+        else if (current.bottom > bounds.bottom) scroller.scrollTop += Math.ceil(current.bottom - bounds.bottom);
+      };
+
+      this.#observer = new MutationObserver(revealCurrent);
+      this.#observer.observe(toc, {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['aria-current'],
+      });
+      this.#listeners = new AbortController();
+      window.addEventListener('resize', revealCurrent, { signal: this.#listeners.signal });
+      revealCurrent();
+    }
+
+    disconnectedCallback() {
+      this.#observer?.disconnect();
+      this.#listeners?.abort();
+    }
+  }
+
+  if (!customElements.get('toc-scroll-current')) {
+    customElements.define('toc-scroll-current', TocScrollCurrent);
+  }
+</script>

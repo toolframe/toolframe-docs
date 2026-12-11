@@ -17,9 +17,11 @@ docker version
 
 This guide uses container name `toolframe-demo`, volume `toolframe-data`, and host port `9876`. Choose other names if they already exist. If port `9876` is in use, follow the alternate port instructions below.
 
+## Run Entry Register
+
 <Steps>
 
-1. **Pull the image and create storage.**
+1. ### Pull the image and create storage
 
    ```sh
    docker pull ghcr.io/toolframe/toolframe:latest
@@ -28,7 +30,7 @@ This guide uses container name `toolframe-demo`, volume `toolframe-data`, and ho
 
    The named volume will hold `/data`, including `toolframe.toml`, plugin environments, and business records.
 
-2. **Initialize Entry Register.**
+2. ### Initialize Entry Register
 
    ```sh
    docker run --rm \
@@ -39,7 +41,7 @@ This guide uses container name `toolframe-demo`, volume `toolframe-data`, and ho
 
    The image's entrypoint selects `/data` as the application home. This command creates the template and selects its packages, then exits. Docker removes the initialization container and keeps the named volume. Initialize a new volume once.
 
-3. **Start the application.**
+3. ### Start the application
 
    ```sh
    docker run -d --name toolframe-demo \
@@ -51,7 +53,7 @@ This guide uses container name `toolframe-demo`, volume `toolframe-data`, and ho
 
    Core listens on container port `9876`. Docker publishes it on host loopback port `9876`. The container needs `0.0.0.0` so Docker can forward traffic to Core. The host mapping keeps the published port local to your machine.
 
-4. **Wait for readiness and open the Dashboard.**
+4. ### Wait for readiness and open the Dashboard
 
    Run the CLI directly inside the container. These commands work without a shell.
 

@@ -15,7 +15,7 @@ These commands assume an application is already running at `./my-app`, as in the
 
 <Steps>
 
-1. Install the Web provider and generate a plugin called `handover`.
+1. ### Install the Web provider and generate a plugin called `handover`
 
    ```sh
    toolframe --home ./my-app plugin add pypi:toolframe-web --enable
@@ -24,7 +24,7 @@ These commands assume an application is already running at `./my-app`, as in the
 
    The generated source lives in `my-app/plugins/handover`. It includes a notes service, HTML templates, browser assets, and a `web.app` resource named `main`.
 
-2. Install the generated plugin.
+2. ### Install the generated plugin
 
    ```sh
    toolframe --home ./my-app plugin add ./my-app/plugins/handover --enable
@@ -32,7 +32,9 @@ These commands assume an application is already running at `./my-app`, as in the
 
    Capturing the source prepares its declared assets and packages the plugin. Check its result with `toolframe --home ./my-app plugin status handover --check`.
 
-3. Give the interface a public address. In `toolframe.toml`, set the top-level `schema_version` to `2`, then add these gateway settings, preserving the application's other settings.
+3. ### Give the interface a public address
+
+   In `toolframe.toml`, set the top-level `schema_version` to `2`, then add these gateway settings, preserving the application's other settings.
 
    ```toml
    schema_version = 2
@@ -49,7 +51,7 @@ These commands assume an application is already running at `./my-app`, as in the
 
    `web.handover.main` identifies the owner `handover` and its resource `main`. The Dashboard mount keeps its existing management interface reachable at `/dashboard/`.
 
-4. Apply the configuration.
+4. ### Apply the configuration
 
    ```sh
    toolframe --home ./my-app apply
