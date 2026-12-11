@@ -53,3 +53,5 @@ After an upstream release, `pnpm docs:update plugins/web <tag-or-full-sha>` stag
 Run `pnpm test`, `pnpm build`, and `pnpm check:site` before submitting a change. The site checks cover internal links, anchors, assets, plugin directory entries, and a live SDK search under the Pages project path.
 
 In the GitHub repository, select **Settings → Pages → Source → GitHub Actions**. The [Pages workflow](.github/workflows/pages.yml) checks pull requests and publishes the verified `dist/` artifact from `main` to `https://toolframe.github.io/toolframe-docs/`.
+
+The production build reads the public Web Analytics site token from the GitHub Actions repository variable `CLOUDFLARE_WEB_ANALYTICS_TOKEN`. To check visits, page views, and popular guides, open **Observability → Analytics → Web analytics** in the Cloudflare dashboard and select **toolframe.github.io**.
