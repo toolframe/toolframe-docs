@@ -1,0 +1,72 @@
+[submodule "core"]
+	path = sources/core
+	url = https://github.com/toolframe/toolframe-core.git
+	branch = main
+[submodule "plugins/audit"]
+	path = sources/plugins/audit
+	url = https://github.com/toolframe/toolframe-audit.git
+	branch = main
+[submodule "plugins/auth"]
+	path = sources/plugins/auth
+	url = https://github.com/toolframe/toolframe-auth.git
+	branch = main
+[submodule "plugins/backup"]
+	path = sources/plugins/backup
+	url = https://github.com/toolframe/toolframe-backup.git
+	branch = main
+[submodule "plugins/dashboard-auth"]
+	path = sources/plugins/dashboard-auth
+	url = https://github.com/toolframe/toolframe-dashboard-auth.git
+	branch = main
+[submodule "plugins/entry-register"]
+	path = sources/plugins/entry-register
+	url = https://github.com/toolframe/toolframe-demo-entry-register.git
+	branch = main
+[submodule "plugins/fastmcp"]
+	path = sources/plugins/fastmcp
+	url = https://github.com/toolframe/toolframe-fastmcp.git
+	branch = main
+[submodule "plugins/jobs"]
+	path = sources/plugins/jobs
+	url = https://github.com/toolframe/toolframe-jobs.git
+	branch = main
+[submodule "plugins/llms-txt"]
+	path = sources/plugins/llms-txt
+	url = https://github.com/toolframe/toolframe-llms-txt.git
+	branch = main
+[submodule "plugins/mcp-auth"]
+	path = sources/plugins/mcp-auth
+	url = https://github.com/toolframe/toolframe-mcp-auth.git
+	branch = main
+[submodule "plugins/object-store-local"]
+	path = sources/plugins/object-store-local
+	url = https://github.com/toolframe/toolframe-object-store-local.git
+	branch = main
+[submodule "plugins/object-store-s3"]
+	path = sources/plugins/object-store-s3
+	url = https://github.com/toolframe/toolframe-object-store-s3.git
+	branch = main
+[submodule "plugins/oidc-auth"]
+	path = sources/plugins/oidc-auth
+	url = https://github.com/toolframe/toolframe-oidc-auth.git
+	branch = main
+[submodule "plugins/sql-postgres"]
+	path = sources/plugins/sql-postgres
+	url = https://github.com/toolframe/toolframe-sql-postgres.git
+	branch = main
+[submodule "plugins/sql-sqlite"]
+	path = sources/plugins/sql-sqlite
+	url = https://github.com/toolframe/toolframe-sql-sqlite.git
+	branch = main
+[submodule "plugins/streamlit-dashboard"]
+	path = sources/plugins/streamlit-dashboard
+	url = https://github.com/toolframe/toolframe-streamlit-dashboard.git
+	branch = main
+[submodule "plugins/web"]
+	path = sources/plugins/web
+	url = https://github.com/toolframe/toolframe-web.git
+	branch = main
+[submodule "sdk"]
+	path = sources/sdk
+	url = https://github.com/toolframe/toolframe-sdk.git
+	branch = main
