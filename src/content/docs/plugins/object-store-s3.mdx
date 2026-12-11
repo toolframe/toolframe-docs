@@ -7,13 +7,13 @@ Use `object-store-s3` to keep uploaded and generated content in an S3 or compati
 
 ## Connect an existing bucket
 
-Create a private bucket and give the Toolframe host access through a named AWS profile, environment credentials, or an IAM role. The published S3 provider 0.2.1 uses [Boto3's native credential chain](../../reference/environment/#s3-credentials-and-profiles).
+Use Core 0.9.0 or later with the S3 provider at 0.3.0 or later. The provider requires `toolframe-sdk[aws]>=0.4.3,<1` in its worker. Create a private bucket and give the worker access through a dedicated AWS identity or [Boto3's native credential chain](../../reference/environment/#s3-credentials-and-profiles), including an IAM role.
 
 Stop the application, then merge these entries into `toolframe.toml`. Replace the bucket and region.
 
 ```toml
 [plugins.object-store-s3]
-source = "pypi:toolframe-object-store-s3==0.2.1"
+source = "pypi:toolframe-object-store-s3==0.3.0"
 enabled = true
 
 [plugins.object-store-s3.config]
@@ -65,8 +65,7 @@ The shared object contract caps each object at 64 MiB. Use `max_object_bytes` to
 
 ## Upgrade to plugin-scoped settings
 
-The examples below describe the candidate builds. Use the TOML examples above with Core 0.8.6, SDK 0.4.2, and S3 provider 0.2.1.
-Switch to the environment names below once you can pin releases of all three packages that support plugin-scoped settings.
+When upgrading from S3 provider 0.2.1 to 0.3.0, keep your existing TOML settings. If your host sets any of the [four retired S3 variables](#replace-retired-s3-variables), rename them before restarting Core.
 
 For example, to override the bucket and endpoint for one deployment, set these values in the environment that starts Core.
 
@@ -81,7 +80,7 @@ Removing an override and restarting the host restores the TOML value if present.
 ### Give two Boto3 plugins different identities
 
 Suppose one application runs `object-store-s3` and a custom Boto3 plugin registered as `billing-export`.
-In the exporter, declare the candidate `toolframe-sdk[aws]` dependency and create the client from a session for the plugin's runtime ID.
+In the exporter, declare the dependency `toolframe-sdk[aws]>=0.4.3,<1` and create the client from a session for the plugin's runtime ID.
 
 ```python
 from toolframe_sdk.aws import session_for_plugin
@@ -91,7 +90,7 @@ def export_client(context):
     return session_for_plugin(context.plugin_id).client("s3")
 ```
 
-The candidate S3 provider uses the same helper. Make both named AWS profiles available to the workers and select one for each registered ID.
+The S3 provider uses the same helper. Make both named AWS profiles available to the workers and select one for each registered ID.
 
 ```sh
 export TOOLFRAME_PLUGIN__OBJECT_STORE_S3__AWS_PROFILE=media-reader
@@ -103,7 +102,7 @@ The object store opens its S3 client with `media-reader`. The example exporter o
 For direct credentials, supply the access key ID and secret access key under that plugin's prefix, plus the session token when using temporary credentials. Leave the profile selector unset for that plugin.
 To use the host's native Boto3 chain, including a workload IAM role, omit all four [plugin-scoped AWS identity variables](../../reference/environment/#plugin-scoped-aws-identities) for that plugin.
 
-After compatible releases are published, you can verify the two signers locally on macOS or Linux. Unpack the Core, SDK, and S3 source distributions into adjacent directories named `toolframe-core`, `toolframe-sdk`, and `toolframe-object-store-s3`. From the S3 directory, run the example with uv and Python 3.14.
+To verify the two signers locally on macOS or Linux, unpack the source distributions for Core 0.9.0, SDK 0.4.3, and S3 provider 0.3.0 into adjacent directories named `toolframe-core`, `toolframe-sdk`, and `toolframe-object-store-s3`. From the S3 directory, run the example with uv and Python 3.14.
 
 ```sh
 uv run --no-project --python 3.14 scripts/aws_identity/verify.py \
@@ -119,7 +118,7 @@ The loopback S3 server checks that `media-reader` signs the media request and `b
 
 ### Replace retired S3 variables
 
-When upgrading to the S3 provider with plugin-scoped settings, update any startup scripts that use these variables. Preserve the values so the application continues to read the same objects.
+Update any startup scripts that set these variables. Preserve their values to keep reading the same objects.
 
 | Retired variable | Replacement |
 | --- | --- |
@@ -128,5 +127,5 @@ When upgrading to the S3 provider with plugin-scoped settings, update any startu
 | `TOOLFRAME_S3_REGION` | `TOOLFRAME_PLUGIN__OBJECT_STORE_S3__REGION` |
 | `TOOLFRAME_S3_PREFIX` | `TOOLFRAME_PLUGIN__OBJECT_STORE_S3__PREFIX` |
 
-Remove the retired names from the environment that starts Core. If a retired name is present, even alongside its replacement, preflight returns `config_invalid` and lists the old and new names.
+Remove the retired names from the environment that starts Core. Provider 0.3.0 returns `config_invalid` during preflight if a retired name is present, even if its value is empty or its replacement is also set. The message lists the old and new names.
 Restart the host, check provider status, and read a known object through its original consumer.

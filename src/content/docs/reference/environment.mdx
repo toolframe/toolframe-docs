@@ -129,12 +129,12 @@ the native launcher should configure its wheelhouse and runtime options instead.
 Core expands the literal `${TOOLFRAME_HOME}` marker in saved package locks to
 the application home selected by `--home`.
 
-Core 0.8.6 removes `TOOLFRAME_CORE_*`, `TOOLFRAME_LOGGING_*`, `PYTHONPATH`, and
-`PYTHONHOME` from package-build, preflight, authoring-worker, and runtime-worker
-environments. It also removes inherited telemetry configuration before applying
-any host-selected worker telemetry settings. Other environment values remain
-inherited, including plugin-specific settings. These filters do not make plugin
-processes a sandbox.
+Core 0.9.0 filters `TOOLFRAME_CORE_*`, `TOOLFRAME_LOGGING_*`, `TOOLFRAME_PLUGIN__*`,
+`PYTHONPATH`, and `PYTHONHOME` when preparing environments for package builds,
+preflight, and workers. It also removes inherited telemetry configuration before
+applying any host-selected worker telemetry settings. Runtime workers receive
+their own [plugin-scoped AWS variables](#plugin-scoped-aws-identities). These
+filters do not make plugin processes a sandbox.
 
 </section>
 
@@ -360,11 +360,11 @@ Core supplies plugin IDs, generations, application identity, private secrets, an
 
 ### Values inherited by plugin workers
 
-Set provider credentials in the environment that starts the Toolframe host. Core 0.8.6 copies that environment into workers after filtering Core-only and telemetry settings. When tracing is enabled, it injects the approved telemetry configuration. See [Launcher and Core](#launcher-and-core) for process setup and [SDK and telemetry](#sdk-and-telemetry) for shared tracing variables. Restart the host to apply changes to its inherited environment.
+Set provider credentials in the environment that starts the Toolframe host. Workers inherit that environment after Core filters host-only, telemetry, and plugin-scoped variables. When tracing is enabled, Core injects the approved telemetry configuration. See [Launcher and Core](#launcher-and-core) for process setup and [SDK and telemetry](#sdk-and-telemetry) for shared tracing variables. Restart the host to apply changes to its inherited environment.
 
 Core sends plugin configuration, application identity, state directories, endpoint information, and private secrets through runtime initialization. These values are available through the SDK context. They are not automatically exposed as environment variables.
 
-Candidate Core builds filter `TOOLFRAME_PLUGIN__*` from build and preflight environments. A runtime worker receives its resolved public settings in `context.config` and only its own [private AWS variables](#plugin-scoped-aws-identities) from that namespace.
+A runtime worker receives its resolved public settings in `context.config` and only its own [private AWS variables](#plugin-scoped-aws-identities) from the `TOOLFRAME_PLUGIN__*` namespace.
 
 </section>
 
@@ -372,7 +372,19 @@ Candidate Core builds filter `TOOLFRAME_PLUGIN__*` from build and preflight envi
 
 ### Plugin-scoped public settings
 
-These overrides require matching candidate builds of Core, the SDK, and the plugin that owns the field. With published Core 0.8.6 and SDK 0.4.2, use the settings in each plugin's release guide. For example, S3 0.2.1 reads its bucket from TOML, and PostgreSQL 0.2.2 reads its connection limit from `TOOLFRAME_POSTGRES_CONNECTION_LIMIT`.
+Plugin-scoped settings require Core 0.9.0 or later. Upgrade the native launcher and Core together. Core 0.9.0 selects SDK 0.4.3 for new worker environments. Use the version listed for your plugin or a later compatible release.
+
+| Registered plugin ID | Minimum plugin version |
+| --- | --- |
+| [`audit`](../../plugins/audit/) | 0.2.2 |
+| [`auth`](../../plugins/auth/) | 0.3.3 |
+| [`backup`](../../plugins/backup/) | 0.2.3 |
+| [`fastmcp`](../../plugins/fastmcp/) | 0.3.2 |
+| [`llms-txt`](../../plugins/llms-txt/) | 0.3.2 |
+| [`object-store-local`](../../plugins/object-store-local/) | 0.2.2 |
+| [`object-store-s3`](../../plugins/object-store-s3/) | 0.3.0 |
+| [`oidc-auth`](../../plugins/oidc-auth/) | 0.3.4 |
+| [`sql-postgres`](../../plugins/sql-postgres/) | 0.3.0 |
 
 Use `TOOLFRAME_PLUGIN__<ID>__<KEY>`. Take the registered `PluginDefinition.id`, uppercase it, and replace each hyphen with an underscore. Uppercase the TOML field name for `<KEY>`. For example, the `bucket` field of `object-store-s3` becomes `TOOLFRAME_PLUGIN__OBJECT_STORE_S3__BUCKET`.
 
@@ -433,9 +445,10 @@ Other inputs keep the names their own readers expect.
 | `TOOLFRAME_POSTGRES_APPLICATION_ID` | Required | Identifies the application whose scoped roles are used. Supply the application ID passed to setup. |
 | `TOOLFRAME_POSTGRES_DSN` | Required | Supplies the application-scoped manager connection string produced by setup. Include `dbname` and the generated manager user. |
 | `TOOLFRAME_POSTGRES_STORES` | Required | Supplies a JSON object mapping plugin owner IDs to their generated controller `user` and `password`. Each bound SQL consumer needs a provisioned entry. |
-| `TOOLFRAME_POSTGRES_CONNECTION_LIMIT` | `16` | The published provider 0.2.2 uses this integer (1–128). Replace it with `TOOLFRAME_PLUGIN__SQL_POSTGRES__CONNECTION_LIMIT` when upgrading to the candidate settings contract. |
 | `TOOLFRAME_POSTGRES_PG_DUMP` | `pg_dump` | Selects the executable used for pre-migration database backups. Its major version must match the server. |
 | `TOOLFRAME_POSTGRES_PG_RESTORE` | `pg_restore` | Selects the restore executable. The operator restore command reads this setting directly. Its major version must match the backup and target server. |
+
+Provider 0.3.0 rejects the former `TOOLFRAME_POSTGRES_CONNECTION_LIMIT` input. For the replacement in the host environment or runtime file, see [Upgrade the connection limit](../../plugins/sql-postgres/#upgrade-the-connection-limit).
 
 Keep generated credentials out of command arguments and public configuration examples. Store placeholders such as `PATH` in shared instructions and keep the actual environment document private.
 
@@ -466,7 +479,7 @@ Psycopg/libpq can resolve omitted connection options from its own [environment s
 | Variable | Default when unset | Who uses it and why |
 | --- | --- | --- |
 | `FASTMCP_ENV_FILE` | `.env` | FastMCP selects the dotenv file before loading settings. Set this in the process environment to select another file. |
-| `FASTMCP_HTTP_SESSION_IDLE_TIMEOUT` | Toolframe falls back to `1800` seconds when FastMCP has no value | Supplies a positive, finite idle timeout for stateful Streamable HTTP sessions. `[plugins.fastmcp.config].session_idle_timeout` takes precedence. |
+| `FASTMCP_HTTP_SESSION_IDLE_TIMEOUT` | Toolframe falls back to `1800` seconds when FastMCP has no value | Supplies a positive, finite idle timeout when neither the plugin-scoped override nor TOML sets `session_idle_timeout`. |
 | `FASTMCP_LOG_LEVEL` | `INFO` | FastMCP selects its own library logging level. This is separate from Core's logging configuration. |
 | `FASTMCP_LOG_ENABLED` | `true` | Enables FastMCP's library logging. |
 | `FASTMCP_TELEMETRY_MODE` | `native` | FastMCP selects native spans, propagation-only behavior, or disabled instrumentation. Export still depends on the configured OpenTelemetry runtime. |
@@ -515,7 +528,7 @@ The dashboard sets these options programmatically during activation. The effecti
 
 ### Plugin-scoped AWS identities
 
-The table shows the candidate SDK's private AWS settings for the S3 provider's registered ID. In the deployment environment that starts Core, set either the profile selector or the direct key pair, adding a session token for temporary credentials. Core forwards the supplied private variables only to the runtime worker with that registered ID.
+SDK 0.4.3 introduces four private AWS settings per registered plugin ID. The table shows their names for `object-store-s3`. In the deployment environment that starts Core, set either the profile selector or the direct key pair, adding a session token for temporary credentials. Core forwards the supplied private variables only to the runtime worker with that registered ID.
 
 Core returns `config_invalid` if public plugin configuration in TOML or a management request contains a reserved field, including inside a nested table or list. This check recognizes both bare names such as `aws_profile` and fully scoped names. The diagnostic identifies the field without disclosing its value. Keep the values out of `context.config` and application logs.
 
@@ -534,7 +547,7 @@ A blank field, partial key pair, token alone, or profile mixed with direct crede
 
 ### S3 credentials and profiles
 
-The [S3 provider](../../plugins/object-store-s3/) at version 0.2.1 uses Boto3's native credential chain. A provider with plugin-scoped settings also uses this chain when no dedicated identity is set. Supply shared AWS environment settings to the host before startup. Boto3 tries later sources when earlier credentials are absent. An incomplete identity can fail resolution. See the [Boto3 credential guide](https://docs.aws.amazon.com/boto3/latest/guide/credentials.html).
+The [S3 provider](../../plugins/object-store-s3/) uses Boto3's native credential chain when all four plugin-scoped AWS settings are absent. Supply shared AWS environment settings to the host before startup. Boto3 tries later sources when earlier credentials are absent. An incomplete identity can fail resolution. See the [Boto3 credential guide](https://docs.aws.amazon.com/boto3/latest/guide/credentials.html).
 
 | Variable | Default when unset | Who uses it and why |
 | --- | --- | --- |
@@ -582,7 +595,7 @@ The web-identity variables configure the web-identity provider. General assume-r
 
 ### S3 region, endpoint, and TLS
 
-The provider passes the effective plugin `region` as `region_name`. Set it in `[plugins.object-store-s3.config]` or, after upgrading, through [plugin-scoped public settings](#plugin-scoped-public-settings). When `endpoint_url` is absent, Boto3 resolves the endpoint.
+The provider passes the effective plugin `region` as `region_name`. Set it in `[plugins.object-store-s3.config]` or through [plugin-scoped public settings](#plugin-scoped-public-settings). When `endpoint_url` is absent, Boto3 resolves the endpoint.
 
 | Variable | Default when unset | Who uses it and why |
 | --- | --- | --- |
@@ -635,7 +648,7 @@ Core supplies OIDC's private `flow-key` through runtime initialization. The Tiny
 
 ### Backup operator configuration
 
-The [Backup](../../plugins/backup/) 0.2.2 catalog reads `destination` and `retention_keep` from plugin configuration. Candidate builds also support [plugin-scoped public settings](#plugin-scoped-public-settings). The standalone restore command selects its tooling through `--uv-path`, `--wheelhouse`, and `--offline`, whose defaults are `uv`, no supplied wheelhouse, and online resolution.
+The [Backup](../../plugins/backup/) catalog reads `destination` and `retention_keep` from plugin configuration. Starting with Backup 0.2.3 on Core 0.9.0, you can override either value through [plugin-scoped public settings](#plugin-scoped-public-settings). The standalone restore command selects its tooling through `--uv-path`, `--wheelhouse`, and `--offline`, whose defaults are `uv`, no supplied wheelhouse, and online resolution.
 
 See [Launcher and Core](#launcher-and-core) for executable lookup and the operator environment. Backup resolves its selected uv executable through the operator's search path.
 
@@ -647,19 +660,28 @@ Create, verify, and restore use their explicit CLI paths. Restore runs `uv --no-
 
 <section>
 
-### Plugins configured without their own environment variables
+### Plugin configuration and service inputs
 
-In the releases covered by this site's source pins, these plugins use the configuration below. Their workers also receive the shared SDK runtime and inherited third-party configuration. See [plugin-scoped public settings](#plugin-scoped-public-settings) for the fields that candidate builds can override.
+These plugins combine [public settings](#plugin-scoped-public-settings) with the runtime data and services that Core supplies.
 
-- [SQLite](../../plugins/sql-sqlite/) uses Core-allocated state directories, service bindings, and each consumer's declared schema.
 - [Local object storage](../../plugins/object-store-local/) uses its allocated state directory and plugin config `max_object_bytes`.
 - [Auth](../../plugins/auth/) uses plugin config for session lifetimes, identity-provider selection, and federated identity rules. User credentials and grants are managed through its services.
+- [llms.txt](../../plugins/llms-txt/) uses plugin config `intro` and the selected document resources.
+- [Audit](../../plugins/audit/) uses SQL bindings and plugin config `max_events`. Producer outbox delivery is configured by the producer.
+
+</section>
+
+<section>
+
+### Plugins configured without their own environment variables
+
+These plugins use runtime data, bindings, and service calls. Their workers also inherit third-party configuration used by their dependencies.
+
+- [SQLite](../../plugins/sql-sqlite/) uses Core-allocated state directories, service bindings, and each consumer's declared schema.
 - [Dashboard Auth](../../plugins/dashboard-auth/) uses the Auth service and endpoint information supplied by Core.
 - [MCP Auth](../../plugins/mcp-auth/) uses the Auth service, runtime identity, and managed API-key records.
 - [Web](../../plugins/web/) receives the application's web settings through Core's endpoint data. Its sealed frontend assets belong to the selected plugin artifact.
-- [llms.txt](../../plugins/llms-txt/) uses plugin config `intro` and the selected document resources.
 - [Jobs](../../plugins/jobs/) uses SQL bindings and service parameters. Worker polling, leases, and handler settings are configured through the `JobRunner` API.
-- [Audit](../../plugins/audit/) uses SQL bindings and plugin config `max_events`. Producer outbox delivery is configured by the producer.
 - [Entry Register](../../plugins/entry-register/) uses SQL bindings and the caller's scopes. Its list limits and entry values are service inputs.
 
 Repository test switches such as `TOOLFRAME_TEST_S3_ENDPOINT`, `TOOLFRAME_TEST_S3_BUCKET`, `TOOLFRAME_AUDIT_CORE_TESTS`, and `TOOLFRAME_AUDIT_SDK_SOURCE` configure optional source-checkout tests. Their fixture values are not installed-plugin defaults.
