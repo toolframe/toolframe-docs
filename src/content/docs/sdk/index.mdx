@@ -1,0 +1,53 @@
+---
+title: Build plugins with the SDK
+description: Understand how a Python plugin declares its behavior and how Core runs it inside an application.
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+Send this text to the word counter.
+
+```json title="Input"
+{"text": "Count these words"}
+```
+
+```json title="Result"
+{"words": 3}
+```
+
+The [first-plugin tutorial](./authoring/) builds this word counter as a Python
+package. You will declare its service, implement the calculation, test the result,
+and build a wheel that Core can install.
+
+## How the SDK and Core work together
+
+The SDK supplies the Python types you import when writing a plugin. Core runs the
+application that installs and connects plugins.
+
+| Part | Responsibility |
+| --- | --- |
+| `PluginDefinition` | Describe the plugin's identity, factory, services, permissions, and dependencies. |
+| `Plugin` subclass | Implement service methods and lifecycle hooks. |
+| `RuntimeContext` | Call declared dependencies and use application-provided clients. |
+| Core | Discover definitions, resolve dependencies, run workers, and enforce service-call admission. |
+
+A package registers its definition through a `toolframe.plugins` entry point.
+Core reads that definition and loads its factory in a plugin worker. A service
+name and method identify an operation. JSON schemas describe its input and
+output. A plugin can use other services through aliases declared in its
+`requires` mapping.
+
+The word counter runs without a database or presentation plugin. Add a SQL
+provider to save results. To let people or agents call the service, add a
+presentation or API contract with explicit permissions.
+
+## Start with a working plugin
+
+<CardGrid>
+  <LinkCard title="Write your first plugin" href="./authoring/" description="Generate a package, implement a word counter, and test it." />
+  <LinkCard title="Define service contracts" href="./contracts/" description="Choose schemas, audiences, and required scopes." />
+  <LinkCard title="Keep plugin data" href="./storage/" description="Add a SQL dependency and store counting history." />
+</CardGrid>
+
+To set up an application first, follow the [Core quick start](../core/quick-start/).
+Find presentation and storage providers in the [plugin directory](../plugins/).

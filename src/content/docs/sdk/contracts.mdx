@@ -1,0 +1,106 @@
+---
+title: Define service contracts
+description: Describe method inputs, outputs, audiences, and scopes so Core can connect plugins and admit calls.
+---
+
+The word counter declares a service named `word-count.text` with a method named
+`count`. A caller supplies `{"text": "Count these words"}` and receives
+`{"words": 3}`. Its JSON schemas require the named fields and reject extra fields.
+
+## Call another plugin through a dependency
+
+Add this dependency and function to a plugin that calls the
+[word counter](../authoring/).
+
+```python
+from toolframe_sdk import Requirement
+
+requirements = {"counter": Requirement(service="word-count.text", version=1)}
+
+
+async def count_text(context, text):
+    return await context.call("counter", "count", {"text": text})
+```
+
+Set the caller's `PluginDefinition.requires` to `requirements`. Core resolves the
+`counter` alias to a provider of service version 1. Inside the caller's runtime,
+`await count_text(self.context, "Count these words")` returns `{"words": 3}`.
+A required dependency must resolve before the dependent plugin can run. The alias
+is local to the caller, so its code does not need the provider's plugin ID.
+
+## Choose an audience
+
+| Audience | Use | Required scopes |
+| --- | --- | --- |
+| `internal` | Calls through declared plugin dependencies. | None. Visitor scopes are invalid here. |
+| `business` | Visitor-facing application behavior. | At least one declared business scope. |
+| `system` | Visitor-facing administration. | At least one system-category scope. |
+
+`read_only=True` declares a method that does not change data. Keep it false for
+methods that write, including operations that record a history entry.
+`description` explains the operation to callers. Schemas describe its data shape.
+
+## Declare a visitor permission
+
+Save this permission check as `check_permissions.py` in the word-counter package
+directory. It declares a business-facing version of the method.
+
+```python title="check_permissions.py"
+from toolframe_sdk import (
+    AuthorizationSpec,
+    MethodSpec,
+    PluginDefinition,
+    Principal,
+    ScopeSpec,
+    ServiceSpec,
+)
+from toolframe_word_count.plugin import COUNT, TEXT
+
+method = MethodSpec(
+    audience="business",
+    required_scopes=("word-count.read",),
+    input_schema=TEXT,
+    output_schema=COUNT,
+    read_only=True,
+)
+plugin = PluginDefinition(
+    id="word-count",
+    factory="toolframe_word_count.service:WordCounter",
+    authorization=AuthorizationSpec(
+        scopes={"word-count.read": ScopeSpec(title="Count words")}
+    ),
+    services={"word-count.text": ServiceSpec(methods={"count": method})},
+)
+catalog = {name: scope.model_dump() for name, scope in plugin.authorization.scopes.items()}
+print(Principal(kind="user").allows(method.required_scopes, catalog))
+print(
+    Principal(kind="user", scopes=("word-count.read",)).allows(
+        method.required_scopes, catalog
+    )
+)
+```
+
+```sh
+uv run python check_permissions.py
+```
+
+Expect `False`, then `True`. Declaring a scope names a permission. Grant that
+permission to a user to allow the call. Scope IDs belong to their plugin's
+namespace, such as `word-count.read`. Core reserves the `system.` namespace for its system
+privileges.
+
+This script checks the permission metadata locally and leaves the installed
+plugin unchanged. Core enforces admission for actual service calls. Calling a
+Python `invoke` method directly in a unit test bypasses that host boundary.
+
+## Decide how callers reach the method
+
+A business method alone does not add a UI. A presentation plugin can expose
+resources backed by your service. Browse the [available plugins](../../plugins/)
+to choose a Dashboard, Web, or MCP interface.
+
+`public_api=True` exposes a business method on Core's public business API.
+This endpoint admits public business calls. A required scope declaration does
+not make it private. For authenticated access, keep the default
+`public_api=False` and configure the appropriate application access policy.
+See [Core operations](../../core/operations/) for managing the application.

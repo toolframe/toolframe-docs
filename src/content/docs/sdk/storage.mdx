@@ -1,0 +1,195 @@
+---
+title: Keep plugin data
+description: Extend the word counter with a managed SQLite history using a service dependency, schema migration, and SQL client.
+---
+
+Extend the [word counter](../authoring/) so each count records the input text and
+result. Counting `"Count these words"` still returns `{"words": 3}`. A new
+`recent` method returns saved rows, newest first.
+
+```json
+[{"text": "Count these words", "words": 3}]
+```
+
+## Declare and use a managed SQL store
+
+Keep the tutorial's `plugin.py` and `service.py`. Add this module.
+
+```python title="src/toolframe_word_count/history.py"
+from toolframe_sdk import (
+    AuthorizationSpec,
+    MethodSpec,
+    Migration,
+    Plugin,
+    PluginDefinition,
+    Requirement,
+    ServiceSpec,
+    StoreSchema,
+)
+from .plugin import COUNT, TEXT
+
+
+class WordHistory(Plugin):
+    async def invoke(self, service, method, params):
+        if service != "word-count.text":
+            return await super().invoke(service, method, params)
+        sql = self.context.sql()
+        if method == "count":
+            text = params["text"]
+            words = len(text.split())
+            await sql.execute(
+                "INSERT INTO counts(text, words) VALUES (?, ?)", (text, words)
+            )
+            return {"words": words}
+        if method == "recent":
+            return await sql.query(
+                "SELECT text, words FROM counts ORDER BY id DESC LIMIT ?", (10,)
+            )
+        return await super().invoke(service, method, params)
+
+
+plugin = PluginDefinition(
+    id="word-count",
+    factory="toolframe_word_count.history:WordHistory",
+    authorization=AuthorizationSpec(scopes={}),
+    requires={"sql": Requirement(service="toolframe.sql", version=1)},
+    services={
+        "word-count.text": ServiceSpec(
+            methods={
+                "count": MethodSpec(
+                    audience="internal", input_schema=TEXT, output_schema=COUNT
+                ),
+                "recent": MethodSpec(
+                    audience="internal",
+                    input_schema={"type": "object", "additionalProperties": False},
+                    output_schema={"type": "array", "items": {"type": "object"}},
+                    read_only=True,
+                ),
+            }
+        ),
+    },
+    store=StoreSchema(
+        revision="v1",
+        migrations=(
+            Migration(
+                revision="v1",
+                sql=(
+                    "CREATE TABLE counts (id INTEGER PRIMARY KEY, "
+                    "text TEXT NOT NULL, words INTEGER NOT NULL);"
+                ),
+            ),
+        ),
+    ),
+)
+```
+
+Change the generated entry point in `pyproject.toml` to select this definition.
+
+```toml
+[project.entry-points."toolframe.plugins"]
+word-count = "toolframe_word_count.history:plugin"
+```
+
+`requires` names the SQL service dependency. `context.sql()` uses the `sql` alias.
+For a different alias, use `context.sql("your-alias")`. Core supplies the calling
+plugin's storage identity. Your plugin uses ordinary table names within its
+managed store, without choosing another plugin's database path.
+
+The `store` declaration gives Core an ordered migration history. This example
+creates the `counts` table with SQLite SQL. Keep applied migrations unchanged.
+Append a migration whose `parent` is the preceding revision, then update the
+schema's final `revision`. For PostgreSQL, provide suitable SQL in each
+migration's `dialects` mapping under the `postgresql` key.
+
+The counting method now writes, so it uses the default `read_only=False`.
+The `recent` method only reads. SQL parameters carry user input separately from
+SQL text. Never interpolate input into a statement.
+
+## Test client calls before installation
+
+<details>
+<summary>Add a SQL client routing test</summary>
+
+Add this test alongside the original counting tests.
+
+```python title="tests/test_history.py"
+import asyncio
+from unittest.mock import AsyncMock
+
+from toolframe_sdk import RuntimeContext, validate
+from toolframe_word_count.history import WordHistory, plugin
+
+
+def test_history_calls_sql():
+    async def run():
+        peer = AsyncMock()
+        peer.tracing = None
+        peer.request.side_effect = [
+            {"rowcount": 1},
+            [{"text": "Count these words", "words": 3}],
+        ]
+        context = RuntimeContext(peer, plugin_id="word-count", generation="test")
+        history = WordHistory(context)
+        result = await history.invoke(
+            "word-count.text", "count", {"text": "Count these words"}
+        )
+        rows = await history.invoke("word-count.text", "recent", {})
+        methods = plugin.services["word-count.text"].methods
+        validate(methods["count"].output_schema, result)
+        validate(methods["recent"].output_schema, rows)
+        assert result == {"words": 3}
+        assert rows == [{"text": "Count these words", "words": 3}]
+        calls = [call.args[1] for call in peer.request.call_args_list]
+        assert [call["alias"] for call in calls] == ["sql", "sql"]
+        assert [call["method"] for call in calls] == ["execute", "query"]
+        assert calls[0]["params"]["parameters"] == ["Count these words", 3]
+
+    asyncio.run(run())
+```
+
+</details>
+
+Run the tests and build the updated wheel.
+
+```sh
+uv run pytest -q
+uv build
+```
+
+Expect four passing tests. The new test uses a mocked transport to check SQL
+routing, parameters, and result shapes. Actual persistence requires a running
+SQL provider and a managed store.
+
+## Run with a storage provider
+
+With the tutorial application running and your terminal in the package directory,
+install SQLite, update and validate the candidate, then reload it.
+
+```sh
+toolframe --home ../word-count-app plugin add pypi:toolframe-sql-sqlite==0.4.2 --enable
+toolframe --home ../word-count-app plugin update word-count --source ./dist/toolframe_word_count-0.1.0-py3-none-any.whl
+toolframe --home ../word-count-app plugin validate word-count --runtime
+toolframe --home ../word-count-app plugin reload word-count
+```
+
+Updating stages a candidate. Reloading activates it. For a new store, Core
+initializes the declared schema before business activation.
+For changes to an existing store, review and apply the migration plan before
+expecting the new schema to be usable. See [SQLite](../../plugins/sql-sqlite/)
+and [application operations](../../core/operations/) for provider setup and
+migration commands.
+
+A dependent plugin calls `count` and `recent` through its declared service alias,
+as shown in [service contracts](../contracts/). Each successful `count` adds one
+row. `recent` returns at most ten rows. With the same application and plugin
+identity, stored rows survive plugin restarts.
+
+## Choose storage for the data
+
+Use SQL for records you query, filter, or update together. Use an object-store
+provider for byte content such as files. Declare
+`Requirement(service="toolframe.object_store")` under an alias such as `objects`,
+then use `self.context.object_store()` to obtain its client. The client offers
+`put`, `get`, `head`, `list`, and `delete`. Use `put` to save bytes and `get` to
+read them. See [local object storage](../../plugins/object-store-local/) or
+[S3 object storage](../../plugins/object-store-s3/) for choosing a backend.

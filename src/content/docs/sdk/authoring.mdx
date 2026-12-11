@@ -1,0 +1,167 @@
+---
+title: Write your first plugin
+description: Build and test a Python word-count service, then package it for installation in a Toolframe application.
+---
+
+Build a service that accepts `{"text": "Count these words"}` and returns
+`{"words": 3}`. It counts groups of non-whitespace characters using Python's
+`str.split()`. Punctuation stays attached to a word.
+
+You need Python 3.14 or later, uv, and the `toolframe` CLI from the
+[Core quick start](../../core/quick-start/). The tutorial uses Core's bundled
+`toolframe-core/basic` template.
+
+## Generate a package
+
+Run these commands from a directory where you keep projects.
+
+```sh
+toolframe --home ./word-count-app plugin new word-count --output ./word-count
+cd word-count
+uv sync --dev
+```
+
+The generator creates a package called `toolframe-word-count`, an import module
+called `toolframe_word_count`, and a `tests` directory. Install the generated
+package into an application after building it.
+
+## Declare the service
+
+Replace `src/toolframe_word_count/plugin.py` with this definition.
+
+```python title="src/toolframe_word_count/plugin.py"
+from toolframe_sdk import AuthorizationSpec, MethodSpec, PluginDefinition, ServiceSpec
+
+TEXT = {
+    "type": "object",
+    "properties": {"text": {"type": "string", "maxLength": 2000}},
+    "required": ["text"],
+    "additionalProperties": False,
+}
+COUNT = {
+    "type": "object",
+    "properties": {"words": {"type": "integer", "minimum": 0}},
+    "required": ["words"],
+    "additionalProperties": False,
+}
+
+plugin = PluginDefinition(
+    id="word-count",
+    factory="toolframe_word_count.service:WordCounter",
+    authorization=AuthorizationSpec(scopes={}),
+    services={
+        "word-count.text": ServiceSpec(
+            methods={
+                "count": MethodSpec(
+                    audience="internal",
+                    description="Count whitespace-separated words in text.",
+                    input_schema=TEXT,
+                    output_schema=COUNT,
+                    read_only=True,
+                ),
+            }
+        ),
+    },
+)
+```
+
+`PluginDefinition` describes what Core can load. The factory is a
+`module:attribute` reference to your implementation. This service is internal.
+Other plugins must declare a dependency to call it. It does not publish a web
+endpoint or a Dashboard page. The required `authorization` declaration has no
+visitor scopes because this example has no visitor-facing methods.
+
+The generated `pyproject.toml` already registers the definition.
+
+```toml
+[project.entry-points."toolframe.plugins"]
+word-count = "toolframe_word_count.plugin:plugin"
+```
+
+## Implement the calculation
+
+Replace `src/toolframe_word_count/service.py` with this implementation.
+
+```python title="src/toolframe_word_count/service.py"
+from toolframe_sdk import Plugin
+
+
+class WordCounter(Plugin):
+    async def invoke(self, service, method, params):
+        if service == "word-count.text" and method == "count":
+            return {"words": len(params["text"].split())}
+        return await super().invoke(service, method, params)
+```
+
+Core supplies the runtime context when it constructs the plugin. The base
+`invoke` method reports an unknown method when the service or method does not
+match.
+
+## Test the contract and result
+
+Replace `tests/test_service.py` with these tests.
+
+```python title="tests/test_service.py"
+import asyncio
+from types import SimpleNamespace
+
+import pytest
+from toolframe_sdk import validate
+
+from toolframe_word_count.plugin import plugin
+from toolframe_word_count.service import WordCounter
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [("", 0), ("Count these words", 3), ("one\n two", 2)],
+)
+def test_word_count(text, expected):
+    method = plugin.services["word-count.text"].methods["count"]
+    params = {"text": text}
+    validate(method.input_schema, params)
+    result = asyncio.run(
+        WordCounter(SimpleNamespace(log=None)).invoke(
+            "word-count.text", "count", params
+        )
+    )
+    validate(method.output_schema, result)
+    assert result == {"words": expected}
+```
+
+```sh
+uv run pytest -q
+uv build
+```
+
+Expect three passing tests and a wheel at
+`dist/toolframe_word_count-0.1.0-py3-none-any.whl`. The test uses a small context
+stand-in because the calculation needs no host services. It validates the input
+and output explicitly. It does not exercise Core's worker or admission checks.
+
+## Validate it in an application
+
+Initialize and start the tutorial application in another terminal.
+
+```sh
+toolframe --home ./word-count-app init
+toolframe --home ./word-count-app serve
+```
+
+Run those two commands from the original parent directory. Keep the server
+running. From the `word-count` package directory, install and validate the wheel.
+
+```sh
+toolframe --home ../word-count-app plugin add ./dist/toolframe_word_count-0.1.0-py3-none-any.whl --enable
+toolframe --home ../word-count-app plugin validate word-count --runtime
+```
+
+The first command installs and enables the plugin. Runtime validation checks the
+candidate in a scratch runtime. Expect the preflight check to pass and runtime
+validation to report `passed_scratch`. Core skips stages for unused providers.
+The plugin remains enabled. It has no user interface because it declares only an
+internal service. See [application operations](../../core/operations/) for status,
+logs, and stopping the application.
+
+Continue with [service contracts and permissions](../contracts/), or
+[save counting history](../storage/) through a storage provider.
