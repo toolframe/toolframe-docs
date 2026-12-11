@@ -19,6 +19,17 @@ pnpm check:site
 pnpm preview
 ```
 
+## Read the guides as Markdown
+
+Fetch `/toolframe-docs/llms.txt` from the built site to find guides by topic. Each entry links to a Markdown file with the same examples and tables as the HTML guide. The homepage is available at `/toolframe-docs/index.md`. Every guide also advertises its Markdown URL in a `<link rel="alternate" type="text/markdown">` element.
+
+With the production preview running, try the index and the first-app tutorial.
+
+```sh
+curl -fsS http://localhost:4321/toolframe-docs/llms.txt
+curl -fsS http://localhost:4321/toolframe-docs/core/quick-start.md
+```
+
 ## Write a guide
 
 Add a Markdown or MDX file under [src/content/docs](src/content/docs). Set its frontmatter `title` and `description`. For example, `src/content/docs/core/quick-start.mdx` serves the guide at `/toolframe-docs/core/quick-start/`. Add its entry to the [sidebar](src/lib/navigation.mjs).

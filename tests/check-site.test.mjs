@@ -72,6 +72,22 @@ test('reports broken links, assets and CSS with their source file and target', a
   assert.ok(errors.some((error) => error.includes('assets/site.css -> "gone.svg"')));
 });
 
+test('checks guide links and assets from the Markdown file URL and skips fenced commands', async (t) => {
+  const root = await fixture(t, {
+    'dist/llms.txt': '- [Core](/toolframe-docs/core.md)\n',
+    'dist/core/index.html': '<link rel="alternate" type="text/markdown" href="../core.md"><article class="sl-markdown-content">Core</article>',
+    'dist/plugins/web/index.html': '<link rel="alternate" type="text/markdown" href="../web.md"><article class="sl-markdown-content"><h1 id="web">Web</h1></article>',
+    'dist/core.md': '[Section](plugins/web.md?view=1#web)\n\n![Diagram](assets/image.svg)\n\n```txt\n[sample](missing)\n```',
+    'dist/plugins/web.md': '# Web\n',
+  });
+  assert.deepEqual((await checkSite({ root })).errors, []);
+  await writeFile(resolve(root, 'dist/core.md'), '[HTML](plugins/web/)\n\n[Gone](plugins/web.md#gone)\n\n![Image](missing.png)');
+  const { errors } = await checkSite({ root });
+  assert.ok(errors.some((error) => error.includes('guide links should point to the Markdown edition')));
+  assert.ok(errors.some((error) => error.includes('missing fragment in plugins/web/index.html')));
+  assert.ok(errors.some((error) => error.includes('missing.png') && error.includes('missing output file')));
+});
+
 test('matches desktop and mobile navigation to rendered heading labels, order and nesting', async (t) => {
   const root = await fixture(t, { 'dist/404.html': '<article class="sl-markdown-content"><h2>Find a guide</h2></article>' });
   const path = resolve(root, 'dist/core/index.html');

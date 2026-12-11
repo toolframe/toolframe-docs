@@ -3,6 +3,7 @@ import { resolve, extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parse } from 'parse5';
 import { sidebarSlugs } from '../src/lib/navigation.mjs';
+import { inspectMarkdown } from './check-markdown.mjs';
 import { SITE_BASE } from './site-path.mjs';
 
 const origin = 'https://toolframe.github.io';
@@ -103,6 +104,8 @@ export async function checkSite({ root = process.cwd(), dist = resolve(root, 'di
   const files = await filesIn(dist);
   const fileSet = new Set(files);
   const documents = new Map();
+  const guides = new Set();
+  const markdownSources = new Map();
   const references = [];
   let headingCount = 0;
   const pageUrl = (file) => new URL(`${base}${(file === 'index.html' || file.endsWith('/index.html')) ? file.slice(0, -10) : file}`, siteOrigin);
@@ -115,6 +118,7 @@ export async function checkSite({ root = process.cwd(), dist = resolve(root, 'di
       let documentBase = pageUrl(file);
       walk(tree, (node, inContent) => {
         const attrs = Object.fromEntries((node.attrs || []).map(({ name, value }) => [name, value]));
+        if (inContent && file !== '404.html') guides.add(file);
         if (inContent && /^h[2-6]$/.test(node.tagName)) {
           headings.push({ id: attrs.id, label: labelText(node), level: Number(node.tagName[1]) });
         }
@@ -135,6 +139,10 @@ export async function checkSite({ root = process.cwd(), dist = resolve(root, 'di
       documents.set(file, ids);
       walk(tree, (node, inContent) => {
         const attrs = Object.fromEntries((node.attrs || []).map(({ name, value }) => [name, value]));
+        if (node.tagName === 'link' && attrs.rel === 'alternate' && attrs.type === 'text/markdown' && attrs.href) {
+          const alternate = URL.parse(attrs.href, documentBase);
+          if (alternate) markdownSources.set(alternate.href, file);
+        }
         for (const name of ['href', 'src', 'poster', 'data']) {
           if (name in attrs && node.tagName !== 'base' && (name !== 'data' || node.tagName === 'object')) {
             const guideLink = inContent && node.tagName === 'a' && name === 'href';
@@ -149,6 +157,9 @@ export async function checkSite({ root = process.cwd(), dist = resolve(root, 'di
           for (const target of cssUrls((node.childNodes || []).map((child) => child.value || '').join(''))) references.push({ file, target, from: documentBase });
         }
       });
+    } else if (extname(file) === '.md' || file === 'llms.txt') {
+      const guide = inspectMarkdown(await readFile(resolve(dist, file), 'utf8'));
+      for (const target of guide.links) references.push({ file, target, from: pageUrl(file) });
     } else if (extname(file) === '.css') {
       for (const target of cssUrls(await readFile(resolve(dist, file), 'utf8'))) references.push({ file, target, from: pageUrl(file) });
     }
@@ -165,10 +176,12 @@ export async function checkSite({ root = process.cwd(), dist = resolve(root, 'di
     const candidates = path.endsWith('/') || !path ? [`${path}index.html`] : [path, `${path}/index.html`];
     const found = candidates.find((candidate) => fileSet.has(candidate));
     if (!found) { fail(file, target, 'missing output file'); return; }
-    if (url.hash && documents.has(found)) {
+    if (markdownSources.has(from.href) && guides.has(found)) fail(file, target, 'guide links should point to the Markdown edition');
+    const guideFile = markdownSources.get(url.origin + url.pathname) ?? found;
+    if (url.hash && documents.has(guideFile)) {
       let fragment;
       try { fragment = decodeURIComponent(url.hash.slice(1).split(':~:')[0]); } catch { fail(file, target, 'invalid fragment encoding'); return; }
-      if (fragment && fragment !== 'top' && !documents.get(found).has(fragment)) fail(file, target, `missing fragment in ${found}`);
+      if (fragment && fragment !== 'top' && !documents.get(guideFile).has(fragment)) fail(file, target, `missing fragment in ${guideFile}`);
     }
     return found;
   }
@@ -180,6 +193,7 @@ export async function checkSite({ root = process.cwd(), dist = resolve(root, 'di
     const url = slug ? `${base}${slug}/` : base;
     const file = checkReference({ file: 'sidebar', target: url });
     if (file && !documents.has(file)) fail('sidebar', url, 'expected a guide in HTML');
+    if (documents.has(file)) guides.add(file);
   }
 
   const directoryLinks = references
@@ -214,7 +228,8 @@ export async function checkSite({ root = process.cwd(), dist = resolve(root, 'di
       }
     } catch (error) { fail(entry, 'search index', error.message); }
   }
-  return { errors, pages: documents.size, headingCount, references: references.length, guideCount: documents.size - Number(documents.has('404.html')) };
+  const guideRoutes = [...guides].map((file) => pageUrl(file).pathname);
+  return { errors, pages: documents.size, headingCount, references: references.length, guideCount: guideRoutes.length, guideRoutes };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
@@ -225,7 +240,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     } else {
       console.log(`Validated ${result.pages} HTML pages, ${result.guideCount} guides and ${result.references} references. Desktop and mobile navigation match all ${result.headingCount} guide headings.`);
       const { checkPreview } = await import('./check-preview.mjs');
-      const preview = await checkPreview();
+      const preview = await checkPreview({ guideRoutes: result.guideRoutes });
+      const { guides, examples, rows } = preview.markdown;
+      console.log(`Fetched llms.txt and ${guides} Markdown guides over HTTP. All ${examples} code examples and ${rows} table rows match the HTML.`);
       console.log(`Previewed the homepage, plugin index and SDK guide under ${SITE_BASE}/; Pagefind ${JSON.stringify(preview.query)} returned ${preview.sdkRoutes.join(', ')} (HTTP 200).`);
     }
   }).catch((error) => { console.error(`Static site validation failed: ${error.message}`); process.exitCode = 1; });

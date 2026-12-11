@@ -1,9 +1,10 @@
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { preview } from 'astro';
+import { checkMarkdownPreview } from './check-markdown.mjs';
 import { SITE_BASE } from './site-path.mjs';
 
-export async function checkPreview({ root = process.cwd(), dist = resolve(root, 'dist'), base = `${SITE_BASE}/`, query = 'PluginDefinition' } = {}) {
+export async function checkPreview({ root = process.cwd(), dist = resolve(root, 'dist'), base = `${SITE_BASE}/`, query = 'PluginDefinition', guideRoutes } = {}) {
   const server = await preview({ root, outDir: dist, server: { host: '127.0.0.1', port: 0, open: false }, logLevel: 'silent' });
   const origin = `http://127.0.0.1:${server.port}`;
   let index;
@@ -36,7 +37,8 @@ export async function checkPreview({ root = process.cwd(), dist = resolve(root, 
     });
     if (!sdkMatches.length) throw new Error(`Preview search: ${JSON.stringify(query)} returned no SDK guide`);
     for (const match of sdkMatches) await checkPage(match.url);
-    return { origin, query, sdkRoutes: [...new Set(sdkMatches.map((match) => match.url))] };
+    const markdown = guideRoutes && await checkMarkdownPreview({ origin, base, routes: guideRoutes });
+    return { origin, query, sdkRoutes: [...new Set(sdkMatches.map((match) => match.url))], markdown };
   } finally {
     clearTimeout(timer);
     try { await index?.destroy(); }

@@ -1,7 +1,8 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
-import { sidebar } from './src/lib/navigation.mjs';
+import { sidebar, sidebarSlugs } from './src/lib/navigation.mjs';
 import { SITE_BASE } from './scripts/site-path.mjs';
+import { agentDocuments } from './scripts/agent-documents.mjs';
 
 export default defineConfig({
   site: 'https://toolframe.github.io',
@@ -26,5 +27,6 @@ export default defineConfig({
       routeMiddleware: './src/starlightRouteData.ts',
       favicon: '/favicon.png',
     }),
+    agentDocuments({ order: sidebarSlugs() }),
   ],
 });
