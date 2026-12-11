@@ -1,0 +1,108 @@
+---
+title: Run Toolframe with Docker
+description: Start Entry Register in a Linux container, keep its data in a named volume, and manage it without a container shell.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+Run the same **Coffee beans** example as the [native quick start](../quick-start/). Docker keeps the application home in a named volume and publishes its Dashboard on your machine.
+
+## Before you begin
+
+Install Docker and start its engine. Use Linux containers on ARM64 or x86-64, and allow internet access to pull the image and download plugin dependencies. Confirm that the engine responds.
+
+```sh
+docker version
+```
+
+This guide uses container name `toolframe-demo`, volume `toolframe-data`, and host port `9876`. Choose other names if they already exist. If port `9876` is in use, follow the alternate port instructions below.
+
+<Steps>
+
+1. **Pull the image and create storage.**
+
+   ```sh
+   docker pull ghcr.io/toolframe/toolframe:latest
+   docker volume create toolframe-data
+   ```
+
+   The named volume will hold `/data`, including `toolframe.toml`, plugin environments, and business records.
+
+2. **Initialize Entry Register.**
+
+   ```sh
+   docker run --rm \
+     --mount type=volume,source=toolframe-data,target=/data \
+     ghcr.io/toolframe/toolframe:latest \
+     init --template entry-register
+   ```
+
+   The image's entrypoint selects `/data` as the application home. This command creates the template and selects its packages, then exits. Docker removes the initialization container and keeps the named volume. Initialize a new volume once.
+
+3. **Start the application.**
+
+   ```sh
+   docker run -d --name toolframe-demo \
+     --mount type=volume,source=toolframe-data,target=/data \
+     -p 127.0.0.1:9876:9876 \
+     ghcr.io/toolframe/toolframe:latest \
+     serve --host 0.0.0.0
+   ```
+
+   Core listens on container port `9876`. Docker publishes it on host loopback port `9876`. The container needs `0.0.0.0` so Docker can forward traffic to Core. The host mapping keeps the published port local to your machine.
+
+4. **Wait for readiness and open the Dashboard.**
+
+   Run the CLI directly inside the container. These commands work without a shell.
+
+   ```sh
+   docker exec toolframe-demo toolframe --home /data status --check --explain
+   ```
+
+   Wait for `Application: ready`. Rerun the status command while plugins start. Use `docker logs toolframe-demo` if startup fails.
+
+   ```sh
+   docker exec toolframe-demo toolframe --home /data open
+   ```
+
+   Open the printed session URL directly in your host browser. Keep it private because it grants operator access.
+
+   The Dashboard's host address is `http://127.0.0.1:9876/`. Select **Entry Register** and add `Coffee beans` with value `12.50`, as shown in the [quick start](../quick-start/). Confirm **Entries: 1** and **Displayed total: 12.50**.
+
+</Steps>
+
+<Aside type="note" title="Use a different host port">
+  If host port `9876` is busy, use `-p 127.0.0.1:19876:9876` when creating the container. Then change only the port in the session URL printed by `open` from `9876` to `19876`. Keep the path and query intact. The Dashboard is available at `http://127.0.0.1:19876/`.
+</Aside>
+
+## Stop and resume
+
+Stop the application and wait for its container to exit.
+
+```sh
+docker stop --time 60 toolframe-demo
+```
+
+Start the same container again.
+
+```sh
+docker start toolframe-demo
+docker exec toolframe-demo toolframe --home /data status --check --explain
+```
+
+Wait for readiness, then run `open` again. Your **Coffee beans** row remains in the same volume.
+
+You can also recreate the container. Stop it, run `docker rm toolframe-demo`, then repeat the serving command with `toolframe-data` mounted at `/data`. Skip initialization when reusing this home. Keep the volume to keep your records.
+
+<Aside type="caution" title="Removing storage deletes the application">
+  Removing a container leaves its named volume intact. `docker volume rm toolframe-data` deletes that volume's configuration, credentials, and business data. Back up the application before removing its volume.
+</Aside>
+
+## Choose an image
+
+| Tag | Included tools | Use |
+| --- | --- | --- |
+| `ghcr.io/toolframe/toolframe:latest` | Debian runtime, Core, managed Python, shell, and Git | General use and plugin workflows that need those system tools |
+| `ghcr.io/toolframe/toolframe:distroless` | Core and managed Python, with no system shell or Git | Deployments using plugins and dependencies available as wheels |
+
+Both tags support Linux ARM64 and x86-64. The shell-free `docker exec ... toolframe` commands above work with either tag. For distroless, prepare required wheels before deployment if your plugin's installation would need Git or system build tools.

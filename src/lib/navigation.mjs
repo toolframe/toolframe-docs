@@ -10,6 +10,7 @@ export const sidebar = [
     items: [
       { slug: '', label: 'What is Toolframe?' },
       { slug: 'core/quick-start', label: 'Run your first app' },
+      { slug: 'core/docker', label: 'Run with Docker' },
     ],
   },
   {
