@@ -1,0 +1,37 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { LinkCard, CardGrid } from '@astrojs/starlight/components';
+import { pageHref } from '../lib/pages.mjs';
+const href = (id: string) => pageHref(id, import.meta.env.BASE_URL);
+---
+
+<StarlightPage frontmatter={{
+  title: 'Build with Toolframe',
+  description: 'Build local applications from Python plugins, with web pages, dashboards, and MCP tools. Start with Core and extend it with the SDK.',
+  editUrl: false,
+  prev: false,
+  next: false,
+  tableOfContents: false,
+}}>
+  <div class="landing-intro">
+    <p>Build local applications from Python plugins, with web pages, dashboards, and MCP tools. Core runs your plugins and keeps their data across updates.</p>
+    <a class="primary-link" href={href('core')}>Start with Core <span aria-hidden="true">→</span></a>
+  </div>
+  <h2 id="find-your-path">Find your path</h2>
+  <CardGrid>
+    <LinkCard title="Core" href={href('core')} description="Install Toolframe and create your first application. Learn how to configure and run the shared runtime." />
+    <LinkCard title="Plugin SDK" href={href('sdk')} description="Build a plugin and connect it to Toolframe through the SDK's contracts and authoring guides." />
+    <LinkCard title="Plugins" href={href('plugins')} description="Add interfaces, identity, data storage, and execution capabilities. Browse each plugin's setup and reference guides." />
+  </CardGrid>
+  <h2 id="quick-start">Start an application</h2>
+  <p>Follow the <a href={href('core')}>Core quick start</a> for installation, a minimal application, and the command to run it. Then choose the plugins your application needs.</p>
+  <div class="sl-markdown-content">
+    <ol>
+      <li><a href={href('core')}>Set up Core</a> and run the application.</li>
+      <li><a href={href('plugins')}>Add a plugin</a> and follow its configuration guide.</li>
+      <li><a href={href('sdk')}>Use the SDK</a> when you need your own integration.</li>
+    </ol>
+  </div>
+  <h2 id="source-docs">Documentation with its source</h2>
+  <p>Core, SDK, and plugin guides are maintained in their own repositories. Each guide links to the exact source revision used for this site, with an edit link to contribute upstream.</p>
+</StarlightPage>
