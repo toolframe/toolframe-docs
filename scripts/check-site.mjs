@@ -2,6 +2,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { resolve, relative, extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parse } from 'parse5';
+import { SITE_BASE } from './content/constants.mjs';
 
 const origin = 'https://toolframe.github.io';
 
@@ -43,7 +44,7 @@ function cssUrls(text) {
     .map((match) => match[1] ?? match[2] ?? match[3] ?? match[4]);
 }
 
-export async function checkSite({ root = process.cwd(), dist = resolve(root, 'dist'), manifest = resolve(root, 'build/pages.json'), base = '/toolframe-docs/', site = origin } = {}) {
+export async function checkSite({ root = process.cwd(), dist = resolve(root, 'dist'), manifest = resolve(root, 'build/pages.json'), base = `${SITE_BASE}/`, site = origin } = {}) {
   const errors = [];
   const fail = (page, target, reason) => errors.push(`${page} -> ${JSON.stringify(target)}: ${reason}`);
   base = `/${base.split('/').filter(Boolean).join('/')}/`;
@@ -158,10 +159,15 @@ export async function checkSite({ root = process.cwd(), dist = resolve(root, 'di
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  checkSite().then((result) => {
+  checkSite().then(async (result) => {
     if (result.errors.length) {
       console.error(`Static site validation failed (${result.errors.length}):\n${result.errors.join('\n')}`);
       process.exitCode = 1;
-    } else console.log(`Validated ${result.pages} HTML pages, ${result.sourcePages} source routes and ${result.references} references, including the plugin index and Pagefind assets.`);
+    } else {
+      console.log(`Validated ${result.pages} HTML pages, ${result.sourcePages} source routes and ${result.references} references, including the plugin index and Pagefind assets.`);
+      const { checkPreview } = await import('./check-preview.mjs');
+      const preview = await checkPreview();
+      console.log(`Previewed the homepage, plugin index and SDK guide under ${SITE_BASE}/; Pagefind ${JSON.stringify(preview.query)} returned ${preview.sdkRoutes.join(', ')} (HTTP 200).`);
+    }
   }).catch((error) => { console.error(`Static site validation failed: ${error.message}`); process.exitCode = 1; });
 }
