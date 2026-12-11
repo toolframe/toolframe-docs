@@ -34,11 +34,19 @@ export function pageHref(id, base = '/toolframe-docs') {
   return `${base.replace(/\/$/, '')}/${id ? `${id}/` : ''}`;
 }
 
+export function sourceOverview(source, manifest = pages) {
+  const overview = manifest.find((page) => page.source === source && /^README\.mdx?$/i.test(page.sourcePath))
+    ?? manifest.find((page) => page.source === source);
+  if (!overview) throw new Error(`No published documentation for source: ${source}`);
+  return overview;
+}
+
 /** Keep directory hierarchy while making every published page reachable. */
 function sourceItems(source, manifest) {
+  const overview = sourceOverview(source, manifest);
   const root = { pages: [], children: new Map() };
   for (const page of manifest.filter((page) => page.source === source)) {
-    const relative = page.id === source ? '' : page.id.slice(source.length + 1);
+    const relative = page === overview ? '' : page.id.slice(source.length + 1);
     const segments = relative.split('/').filter(Boolean);
     let node = root;
     for (const segment of segments.slice(0, -1)) {
@@ -49,8 +57,8 @@ function sourceItems(source, manifest) {
   }
   function items(node) {
     return [
-      ...node.pages.sort((a, b) => (a.id === source ? -1 : b.id === source ? 1 : a.title.localeCompare(b.title)))
-        .map((page) => ({ slug: page.id, label: page.id === source ? 'Overview' : page.title })),
+      ...node.pages.sort((a, b) => (a === overview ? -1 : b === overview ? 1 : a.title.localeCompare(b.title)))
+        .map((page) => ({ slug: page.id, label: page === overview ? 'Overview' : page.title })),
       ...[...node.children].sort(([a], [b]) => a.localeCompare(b))
         .map(([name, child]) => ({ label: labelFor(name), collapsed: true, items: items(child) })),
     ];
