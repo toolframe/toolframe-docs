@@ -185,3 +185,33 @@ test('previews a linked sibling worktree with ignored build output, environments
   for (const path of ['.git', '.worktrees', 'build', '.venv', 'unrelated-broken', 'unrelated-external', 'docs/image.svg']) await absent(resolve(staged.dir, path));
   assert.equal(git(worktree, ['rev-parse', 'HEAD']).trim(), git(f.source, ['rev-parse', 'HEAD']).trim());
 });
+
+
+test('fixed snapshots resolve internal file aliases from Git and skip unrelated unusable links', async (t) => {
+  const f = await fixture(t);
+  for (const [path, link] of [
+    ['docs/image-alias.svg', 'image.svg'],
+    ['docs/chained.svg', 'image-alias.svg'],
+    ['docs/readme-alias.md', '../README.md'],
+    ['external', '/etc/passwd'],
+    ['escape', '../../outside'],
+    ['broken', 'missing-file'],
+    ['private-alias', '.local/private.md'],
+    ['cycle-a', 'cycle-b'],
+    ['cycle-b', 'cycle-a'],
+  ]) await symlink(link, resolve(f.source, path));
+  git(f.source, ['add', '.']);
+  git(f.source, ['commit', '-qm', 'add aliases']);
+  const sha = git(f.source, ['rev-parse', 'HEAD']).trim();
+  git(f.root, ['update-index', '--cacheinfo', `160000,${sha},sources/core`]);
+  // Both the target bytes and the alias itself are dirty in the source checkout.
+  await writeFile(resolve(f.source, 'docs/image.svg'), '<svg>dirty</svg>');
+  await rm(resolve(f.source, 'docs/image-alias.svg'));
+  await symlink('/etc/passwd', resolve(f.source, 'docs/image-alias.svg'));
+  const [staged] = await stageSources(f);
+  assert.equal(staged.sha, sha);
+  for (const path of ['docs/image-alias.svg', 'docs/chained.svg']) assert.equal(await readFile(resolve(staged.dir, path), 'utf8'), '<svg/>');
+  assert.equal(await readFile(resolve(staged.dir, 'docs/readme-alias.md'), 'utf8'), '# Fixed\n');
+  for (const path of ['external', 'escape', 'broken', 'private-alias', 'cycle-a', 'cycle-b']) await absent(resolve(staged.dir, path));
+  assert.equal(await readFile(resolve(f.source, 'docs/image.svg'), 'utf8'), '<svg>dirty</svg>');
+});

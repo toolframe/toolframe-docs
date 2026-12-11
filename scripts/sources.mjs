@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { cp, lstat, mkdir, mkdtemp, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, posix, relative, resolve, sep } from 'node:path';
 
 const excluded = new Set(['.git', '.local', '.issues', '.worktrees', 'node_modules', '.venv', '__pycache__']);
 export function git(cwd, args, options = {}) {
@@ -71,7 +71,6 @@ async function snapshot(repository, sha, target) {
   }).filter((entry) => included(entry.path));
   for (const file of files) {
     if (!safePath(file.path)) throw new Error(`Unsafe source path: ${file.path}`);
-    if (file.mode === '120000') throw new Error(`Source symlinks are unsupported: ${file.path}`);
   }
   const blobs = files.filter((file) => file.type === 'blob');
   const data = git(repository, ['cat-file', '--batch'], { encoding: null, input: blobs.map((file) => file.oid).join('\n') + '\n' });
@@ -80,10 +79,26 @@ async function snapshot(repository, sha, target) {
     const end = data.indexOf(10, offset);
     const size = Number(data.subarray(offset, end).toString().split(' ')[2]);
     if (!Number.isSafeInteger(size)) throw new Error(`Cannot read source blob: ${file.path}`);
+    file.data = data.subarray(end + 1, end + 1 + size);
+    offset = end + size + 2;
+  }
+  const byPath = new Map(blobs.map((file) => [file.path, file]));
+  function resolveBlob(path, seen = new Set()) {
+    if (!safePath(path) || !included(path) || seen.has(path) || seen.size >= 40) return;
+    const file = byPath.get(path);
+    if (!file || file.mode !== '120000') return file;
+    const link = file.data.toString('utf8');
+    if (!link || posix.isAbsolute(link) || link.includes('\0')) return;
+    seen.add(path);
+    return resolveBlob(posix.normalize(posix.join(posix.dirname(path), link)), seen);
+  }
+  for (const file of blobs) {
+    // Resolve aliases from this commit's blobs, never from the source checkout.
+    const resolved = resolveBlob(file.path);
+    if (!resolved) continue;
     const output = resolve(target, file.path);
     await mkdir(dirname(output), { recursive: true });
-    await writeFile(output, data.subarray(end + 1, end + 1 + size), { mode: file.mode === '100755' ? 0o755 : 0o644 });
-    offset = end + size + 2;
+    await writeFile(output, resolved.data, { mode: resolved.mode === '100755' ? 0o755 : 0o644 });
   }
 }
 
