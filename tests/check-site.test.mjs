@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { checkSite, srcsetUrls } from '../scripts/check-site.mjs';
+import { checkPreview } from '../scripts/check-preview.mjs';
 
 async function fixture(t, changes = {}) {
   const root = await mkdtemp(resolve(tmpdir(), 'check-site-'));
@@ -133,4 +134,27 @@ test('CLI exits unsuccessfully and identifies the broken page and target', async
   const result = spawnSync(process.execPath, [cli], { cwd: root, encoding: 'utf8' });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /core\/index.html -> "\.\/\?q=1#gone": missing fragment/);
+});
+
+
+test('previews the real base and searches SDK source routes with overridden slugs, then closes the server', async (t) => {
+  const root = await fixture(t, {
+    'astro.config.mjs': "export default { base: '/toolframe-docs', output: 'static' };",
+    'build/pages.json': JSON.stringify([{ id: 'reference/renamed', source: 'sdk', sourcePath: 'docs/contracts.md' }]),
+    'dist/reference/renamed/index.html': '<html lang="en"><head><title>SDK reference</title></head><body data-pagefind-body><h1>SDK reference</h1><p>PluginDefinition describes a plugin.</p></body></html>',
+  });
+  await rm(resolve(root, 'dist/pagefind'), { recursive: true });
+  const packagePath = findPackageJSON('pagefind', import.meta.resolve('@astrojs/starlight'));
+  const { main } = JSON.parse(await readFile(packagePath, 'utf8'));
+  const pagefind = await import(pathToFileURL(resolve(dirname(packagePath), main)));
+  const { index } = await pagefind.createIndex();
+  t.after(() => pagefind.close());
+  await index.addHTMLFile({ url: '/reference/renamed/', content: await readFile(resolve(root, 'dist/reference/renamed/index.html'), 'utf8') });
+  await index.writeFiles({ outputPath: resolve(root, 'dist/pagefind') });
+  const result = await checkPreview({ root });
+  assert.deepEqual(result.sdkRoutes, ['/toolframe-docs/reference/renamed/']);
+  await assert.rejects(fetch(`${result.origin}/toolframe-docs/`, { signal: AbortSignal.timeout(1000) }));
+  await assert.rejects(checkPreview({ root, query: 'NotAnIndexedWord' }), /returned no SDK route/);
+  await writeFile(resolve(root, 'astro.config.mjs'), "export default { base: '/incorrect', output: 'static' };");
+  await assert.rejects(checkPreview({ root }), /Preview: \/toolframe-docs\/ expected HTML 200/);
 });
