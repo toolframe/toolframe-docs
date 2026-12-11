@@ -24,7 +24,7 @@ test('maps selected pages, index routes and cross-source links at the project ba
   const { root, source } = await fixture(t, {
     'README.md': '# Core\n\n[Guide](docs/nested/index.md?q=1#setup)\n[License](LICENSE)\n[SDK](https://github.com/toolframe/toolframe-sdk/blob/main/docs/guide.md#sdk)\n[Old](https://github.com/toolframe/toolframe-sdk/blob/v1/docs/guide.md)\n',
     'docs/nested/index.md': '# Setup\n\n[Root](../../README.md#core)',
-    'CONTRIBUTING.md': '# Private draft',
+    'CONTRIBUTING.md': '# Private draft', 'LICENSE': 'License text',
   });
   const sdk = await fixture(t, { 'README.md': '# SDK', 'docs/guide.md': '# SDK guide' }, 'sdk', 'toolframe/toolframe-sdk');
   const pages = await importContent({ root, sources: [source, sdk.source] });
@@ -117,7 +117,7 @@ for (const [name, documents, pattern] of [
   ['collision', { 'README.md': '# Core', 'docs/index.mdx': '# Index' }, /Route collision core: core:README.md and core:docs\/index.mdx|Route collision core: core:docs\/index.mdx and core:README.md/],
   ['missing image', { 'README.md': '# Core\n\n![a](missing.svg)' }, /Missing dependency core:missing.svg/],
   ['missing import', { 'README.mdx': 'import A from "./missing.astro";\n\n# Core' }, /Missing dependency core:missing.astro/],
-  ['unsupported import', { 'README.mdx': 'import A from "unlisted-package";\n\n# Core' }, /Unsupported import in core:README.mdx: unlisted-package/],
+  ['unsupported import', { 'README.mdx': 'import A from "unlisted-package";\n\n# Core' }, /Unsupported import in core:README.mdx:1:15: unlisted-package/],
   ['missing title', { 'README.md': 'Text only' }, /Missing title in core:README.md/],
 ]) test(`reports ${name} with source context`, async (t) => {
   const { root, source } = await fixture(t, documents);
@@ -209,4 +209,116 @@ test('keeps GitHub repository readme anchors valid when linking to imported root
   assert.match(text, /<a id="readme"><\/a>/);
   assert.match(text, /\[Core\]\(\/toolframe-docs\/core\/#readme\)/);
   assert.match(text, /<a id="core"><\/a>/);
+});
+
+test('accepts Astro virtual modules and packages declared by the docs repository', async (t) => {
+  const { root, source } = await fixture(t, {
+    'README.mdx': 'import { Image } from "astro:assets";\nimport { Thing } from "declared-package/subpath";\nimport Card from "./Card.astro";\n\n# Core\n\n<Image src="https://example.com/a.png" alt="Image" /><Thing /><Card />',
+    'Card.astro': '---\nimport { Image } from "astro:assets";\nimport { Widget } from "@example/components/widget";\n---\n<Widget />',
+  });
+  await writeFile(path.join(root, 'package.json'), JSON.stringify({ dependencies: { 'declared-package': '1.0.0' }, devDependencies: { '@example/components': '2.0.0' } }));
+  await importContent({ root, sources: [source] });
+  assert.match(await output(root, 'core/README.mdx'), /from "astro:assets"/);
+  assert.match(await output(root, 'core/README.mdx'), /from "declared-package\/subpath"/);
+  assert.match(await output(root, 'core/Card.astro'), /from "@example\/components\/widget"/);
+  await writeFile(path.join(source.dir, 'Card.astro'), '---\nimport Thing from "undeclared-package/widget";\n---\n<Thing />');
+  await assert.rejects(importContent({ root, sources: [source] }), /Unsupported import in core:Card.astro:2:1: undeclared-package\/widget/);
+});
+
+test('applies repository title and slug overrides before building the route table', async (t) => {
+  const { root, source } = await fixture(t, {
+    'README.md': '# Core\n\n[Old](docs/old.md?view=full#details)\n[Guide](docs/index.md)',
+    'docs/old.md': 'A guide without a heading.',
+    'docs/index.md': '# Guide',
+  });
+  await writeFile(path.join(root, 'source-overrides.json'), JSON.stringify({ core: {
+    'docs/old.md': { title: 'Old guide', slug: 'reference/old' }, 'docs/index.md': { slug: 'guides' },
+  } }));
+  const pages = await importContent({ root, sources: [source] });
+  assert.deepEqual(pages.map((page) => page.id), ['core', 'core/guides', 'core/reference/old']);
+  assert.equal(pages.find((page) => page.sourcePath === 'docs/old.md').title, 'Old guide');
+  assert.match(await output(root, 'core/docs/old.md'), /title: Old guide/);
+  const text = await output(root, 'core/README.md');
+  assert.ok(text.includes('[Old](/toolframe-docs/core/reference/old/?view=full#details)'));
+  assert.ok(text.includes('[Guide](/toolframe-docs/core/guides/)'));
+});
+
+for (const slug of ['../outside', '/absolute', 'trailing/', 'double//slash', 'a/../b', 'a?query=1', 'a#fragment', 'a\\b', '']) {
+  test(`rejects invalid override slug ${JSON.stringify(slug)}`, async (t) => {
+    const { root, source } = await fixture(t, { 'README.md': '# Core' });
+    await writeFile(path.join(root, 'source-overrides.json'), JSON.stringify({ core: { 'README.md': { slug } } }));
+    await assert.rejects(importContent({ root, sources: [source] }), /Invalid slug in source-overrides.json core:README.md/);
+  });
+}
+
+test('reports override collisions, stale page references and invalid metadata', async (t) => {
+  const { root, source } = await fixture(t, { 'README.md': '# Core', 'docs/a.md': '# A', 'docs/b.md': '# B' });
+  for (const [config, pattern] of [
+    [{ core: { 'docs/a.md': { slug: 'b' } } }, /Route collision core\/b: core:docs\/a.md and core:docs\/b.md/],
+    [{ core: { 'docs/missing.md': { title: 'Missing' } } }, /Override does not match a selected page: core:docs\/missing.md/],
+    [{ core: { 'README.md': { title: '' } } }, /Invalid title/],
+    [{ core: { '../escape.md': { title: 'Escape' } } }, /Invalid page path/],
+    [{ typo: {} }, /Unknown source/],
+    [[], /must contain an object/],
+  ]) {
+    await writeFile(path.join(root, 'source-overrides.json'), JSON.stringify(config));
+    await assert.rejects(importContent({ root, sources: [source] }), pattern);
+  }
+});
+
+test('uses pinned blob and tree URLs only for existing unpublished source targets', async (t) => {
+  const { root, source } = await fixture(t, {
+    'README.md': '# Core\n\n[Source](src/module.py?plain=1#L3)\n[Directory](src/?view=1#listing)\n[Private fragment](docs/_snippet.mdx)',
+    'src/module.py': 'print("source")', 'docs/_snippet.mdx': 'Private fragment',
+  });
+  await importContent({ root, sources: [source] });
+  const text = await output(root, 'core/README.md');
+  assert.ok(text.includes('[Source](https://github.com/toolframe/toolframe-core/blob/abc123/src/module.py?plain=1#L3)'));
+  assert.ok(text.includes('[Directory](https://github.com/toolframe/toolframe-core/tree/abc123/src/?view=1#listing)'));
+  assert.ok(text.includes('[Private fragment](https://github.com/toolframe/toolframe-core/blob/abc123/docs/_snippet.mdx)'));
+  await assert.rejects(output(root, 'core/src/module.py'), /ENOENT/);
+  await writeFile(path.join(source.dir, 'README.md'), '# Core\n\n[Missing](src/missing.py)');
+  await assert.rejects(importContent({ root, sources: [source] }), /Missing dependency core:src\/missing.py \(link target src\/missing.py, referenced by core:README.md\)/);
+});
+
+test('retains the previous successful outputs on failure and preserves unrelated build files', async (t) => {
+  const { root, source } = await fixture(t, { 'README.md': '# Core\n\n![Image](a.svg)', 'a.svg': '<svg>old</svg>' });
+  await importContent({ root, sources: [source] });
+  await writeFile(path.join(root, 'build/public/keep.txt'), 'Unrelated public output');
+  await mkdir(path.join(root, 'build/inputs'), { recursive: true });
+  await writeFile(path.join(root, 'build/inputs/keep.txt'), 'Staged inputs');
+  const original = await output(root, 'core/README.md');
+  const manifest = await readFile(path.join(root, 'build/pages.json'), 'utf8');
+  await writeFile(path.join(source.dir, 'README.md'), '# Changed title\n\n![Image](missing.svg)');
+  await assert.rejects(importContent({ root, sources: [source] }), /Missing dependency/);
+  assert.equal(await output(root, 'core/README.md'), original);
+  assert.equal(await readFile(path.join(root, 'build/pages.json'), 'utf8'), manifest);
+  assert.equal(await readFile(path.join(root, 'build/public/media/core/a.svg'), 'utf8'), '<svg>old</svg>');
+  assert.equal(await readFile(path.join(root, 'build/public/keep.txt'), 'utf8'), 'Unrelated public output');
+  assert.equal(await readFile(path.join(root, 'build/inputs/keep.txt'), 'utf8'), 'Staged inputs');
+  assert.deepEqual((await readdir(path.join(root, 'build'))).filter((name) => name.startsWith('.content-import-')), []);
+  await writeFile(path.join(source.dir, 'README.md'), '# Changed title');
+  await importContent({ root, sources: [source] });
+  assert.match(await output(root, 'core/README.md'), /title: Changed title/);
+  await assert.rejects(readFile(path.join(root, 'build/public/media/core/a.svg')), /ENOENT/);
+  assert.equal(await readFile(path.join(root, 'build/public/keep.txt'), 'utf8'), 'Unrelated public output');
+});
+
+test('restores all prior outputs when publishing a prepared set fails partway', async (t) => {
+  const { publishContent } = await import('../scripts/content/publish.mjs');
+  const { root } = await fixture(t, {});
+  const build = path.join(root, 'build');
+  const stage = path.join(build, '.content-import-test');
+  for (const [base, value] of [[build, 'old'], [stage, 'new']]) {
+    await mkdir(path.join(base, 'content'), { recursive: true });
+    await mkdir(path.join(base, 'public/media'), { recursive: true });
+    await writeFile(path.join(base, 'content/page.md'), value);
+    await writeFile(path.join(base, 'public/media/image.svg'), value);
+  }
+  await writeFile(path.join(build, 'pages.json'), '["old"]');
+  // The missing staged manifest forces failure after the two directory replacements.
+  await assert.rejects(publishContent(stage, build), /ENOENT/);
+  assert.equal(await readFile(path.join(build, 'content/page.md'), 'utf8'), 'old');
+  assert.equal(await readFile(path.join(build, 'public/media/image.svg'), 'utf8'), 'old');
+  assert.equal(await readFile(path.join(build, 'pages.json'), 'utf8'), '["old"]');
 });

@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, writeFile, copyFile, rm, realpath } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile, copyFile, rm, realpath, stat, mkdtemp } from 'node:fs/promises';
 import path from 'node:path';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
@@ -10,6 +10,8 @@ import { parseDocument } from 'yaml';
 import GithubSlugger from 'github-slugger';
 import { SITE_BASE } from './content/constants.mjs';
 import { rewriteSrcset } from './content/srcset.mjs';
+import { contentConfig } from './content/config.mjs';
+import { publishContent } from './content/publish.mjs';
 export { SITE_BASE } from './content/constants.mjs';
 
 const posix = path.posix;
@@ -35,14 +37,27 @@ function route(source, file) {
   local = local.replace(/(^|\/)index$/i, '');
   return posix.join(source.key, local).replace(/\/$/, '');
 }
-const sourceUrl = (source, file) => `https://github.com/${source.repo}/blob/${source.sha}/${encodePath(file)}`;
+const sourceUrl = (source, file, kind = 'blob') => `https://github.com/${source.repo}/${kind}/${source.sha}/${encodePath(file === '.' ? '' : file)}`;
 const pageUrl = (id) => `${SITE_BASE}/${encodePath(id)}/`;
 
 /** Import only selected documentation and its referenced dependencies. */
 export async function importContent({ root, sources }) {
-  const content = path.resolve(root, 'build/content');
-  const media = path.resolve(root, 'build/public/media');
-  await Promise.all([rm(content, { recursive: true, force: true }), rm(media, { recursive: true, force: true }), rm(path.resolve(root, 'build/pages.json'), { force: true })]);
+  const config = await contentConfig(root, sources);
+  const build = path.resolve(root, 'build');
+  await mkdir(build, { recursive: true });
+  const stage = await mkdtemp(path.join(build, '.content-import-'));
+  try {
+    const pages = await prepareContent({ sources, stage, ...config });
+    await publishContent(stage, build);
+    return pages;
+  } finally {
+    await rm(stage, { recursive: true, force: true });
+  }
+}
+
+async function prepareContent({ sources, stage, packages, overrides }) {
+  const content = path.join(stage, 'content');
+  const media = path.join(stage, 'public/media');
   await Promise.all([mkdir(content, { recursive: true }), mkdir(media, { recursive: true })]);
   const pages = [];
   const routes = new Map();
@@ -54,7 +69,8 @@ export async function importContent({ root, sources }) {
     for (const file of [...rootFiles.sort(), ...docFiles.map((file) => `docs/${file}`)]) {
       if (!/^(?:README\.mdx?|docs\/.*\.mdx?)$/i.test(file)) continue;
       if (file.split('/').some((part) => part.startsWith('_'))) continue;
-      const id = route(source, file);
+      const override = overrides.get(`${source.key}:${file}`);
+      const id = override?.slug ? posix.join(source.key, override.slug) : route(source, file);
       if (routes.has(id)) throw new Error(`Route collision ${id}: ${routes.get(id)} and ${source.key}:${file}`);
       routes.set(id, `${source.key}:${file}`);
       const page = { id, entry: posix.join(source.key, file), source: source.key, sourcePath: file,
@@ -63,12 +79,13 @@ export async function importContent({ root, sources }) {
       originals.set(`${source.key}:${file}`, page);
     }
   }
+  for (const key of overrides.keys()) if (!originals.has(key)) throw new Error(`Override does not match a selected page: ${key}`);
   const copied = new Set();
   async function safeFile(source, file) {
     const full = path.resolve(source.dir, file);
     const base = await realpath(source.dir);
     const actual = await realpath(full).catch(() => { throw new Error(`Missing dependency ${source.key}:${file}`); });
-    if (!actual.startsWith(`${base}${path.sep}`)) throw new Error(`Dependency escapes source ${source.key}:${file}`);
+    if (actual !== base && !actual.startsWith(`${base}${path.sep}`)) throw new Error(`Dependency escapes source ${source.key}:${file}`);
     return full;
   }
   async function asset(source, file, origin) {
@@ -104,7 +121,9 @@ export async function importContent({ root, sources }) {
     if (page) return `${pageUrl(page.id)}${suffix}`;
     // Downloads are copied; source files remain inspectable at their pinned revision.
     if (/\.(?:png|jpe?g|gif|svg|webp|avif|ico|pdf|zip|mp4|webm|woff2?)$/i.test(relative)) return `${await asset(selected, relative, `${source.key}:${file}`)}${suffix}`;
-    return `${sourceUrl(selected, relative)}${suffix}`;
+    const targetFile = await safeFile(selected, relative).catch((error) => { throw new Error(`${error.message} (link target ${relative}, referenced by ${source.key}:${file})`); });
+    const kind = (await stat(targetFile)).isDirectory() ? 'tree' : 'blob';
+    return `${sourceUrl(selected, relative, kind)}${suffix}`;
   }
   const srcset = (value, source, file) => rewriteSrcset(value, (url) => rewrite(url, source, file, true));
   async function dependency(source, file) {
@@ -126,17 +145,18 @@ export async function importContent({ root, sources }) {
   async function imports(source, file, text, nodes) {
     const specifiers = [];
     if (nodes) for (const node of nodes) for (const statement of node.data?.estree?.body || []) {
-      if (statement.source?.value) specifiers.push(statement.source.value);
+      if (statement.source?.value) specifiers.push({ value: statement.source.value, line: statement.source.loc?.start.line || node.position.start.line, column: (statement.source.loc?.start.column ?? 0) + 1 });
     }
     else {
-      for (const match of text.matchAll(/(?:\b(?:import|export)\s+(?:[^;'"]*?\s+from\s*)?|\bimport\s*\()(['"])([^'"\n]+)\1/g)) specifiers.push(match[2]);
+      for (const match of text.matchAll(/(?:\b(?:import|export)\s+(?:[^;'"]*?\s+from\s*)?|\bimport\s*\()(['"])([^'"\n]+)\1/g)) specifiers.push({ value: match[2], line: text.slice(0, match.index).split('\n').length, column: match.index - text.lastIndexOf('\n', match.index) });
       for (const match of text.matchAll(/url\(\s*['"]?([^)'"\s]+)['"]?\s*\)/g)) {
-        if (!/^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(match[1])) specifiers.push(match[1].startsWith('.') ? match[1] : `./${match[1]}`);
+        if (!/^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(match[1])) specifiers.push({ value: match[1].startsWith('.') ? match[1] : `./${match[1]}`, line: text.slice(0, match.index).split('\n').length, column: 1 });
       }
     }
-    for (const specifier of specifiers) {
-      if (specifier === '@astrojs/starlight/components') continue;
-      if (!specifier.startsWith('.')) throw new Error(`Unsupported import in ${source.key}:${file}: ${specifier}`);
+    for (const { value: specifier, line, column } of specifiers) {
+      const packageName = specifier.startsWith('@') ? specifier.split('/').slice(0, 2).join('/') : specifier.split('/')[0];
+      if (specifier.startsWith('astro:') || packages.has(packageName)) continue;
+      if (!specifier.startsWith('.')) throw new Error(`Unsupported import in ${source.key}:${file}:${line}:${column}: ${specifier}`);
       const relative = posix.normalize(posix.join(posix.dirname(file), specifier.split(/[?#]/)[0]));
       await dependency(source, relative).catch((error) => { throw new Error(`${error.message} (imported by ${source.key}:${file})`); });
     }
@@ -208,14 +228,16 @@ export async function importContent({ root, sources }) {
         })());
       }
     });
-    await Promise.all(jobs);
+    const results = await Promise.allSettled(jobs);
+    const failure = results.find((result) => result.status === 'rejected');
+    if (failure) throw failure.reason;
     await imports(source, file, text, esm);
     if (page) {
       const frontmatter = tree.children.find((node) => node.type === 'yaml');
       const document = parseDocument(frontmatter?.value || '');
       if (document.errors.length) throw new Error(`Invalid frontmatter ${source.key}:${file}: ${document.errors[0].message}`);
       const h1 = tree.children.find((node) => node.type === 'heading' && node.depth === 1);
-      const title = document.get('title') || (h1 && plain(h1)) || source.title;
+      const title = overrides.get(`${source.key}:${file}`)?.title || document.get('title') || (h1 && plain(h1)) || source.title;
       if (!title) throw new Error(`Missing title in ${source.key}:${file}`);
       page.title = String(title);
       document.set('title', title);
@@ -239,7 +261,6 @@ export async function importContent({ root, sources }) {
     await writeFile(destination, text);
   }
   for (const page of pages) await dependency(sources.find((source) => source.key === page.source), page.sourcePath);
-  await mkdir(path.resolve(root, 'build'), { recursive: true });
-  await writeFile(path.resolve(root, 'build/pages.json'), `${JSON.stringify(pages, null, 2)}\n`);
+  await writeFile(path.join(stage, 'pages.json'), `${JSON.stringify(pages, null, 2)}\n`);
   return pages;
 }
