@@ -84,7 +84,7 @@ async function prepareContent({ sources, stage, packages, overrides }) {
   async function safeFile(source, file) {
     const full = path.resolve(source.dir, file);
     const base = await realpath(source.dir);
-    const actual = await realpath(full).catch(() => { throw new Error(`Missing dependency ${source.key}:${file}`); });
+    const actual = await realpath(full).catch((error) => { throw new Error(`Missing dependency ${source.key}:${file}`, { cause: error }); });
     if (actual !== base && !actual.startsWith(`${base}${path.sep}`)) throw new Error(`Dependency escapes source ${source.key}:${file}`);
     return full;
   }
@@ -102,6 +102,7 @@ async function prepareContent({ sources, stage, packages, overrides }) {
     const suffix = suffixAt < 0 ? '' : url.slice(suffixAt);
     let selected = source;
     let relative;
+    let defaultBranchLink = false;
     if (/^https?:/i.test(target)) {
       const github = target.match(/^https:\/\/github\.com\/([^/]+\/[^/]+)(?:\/(blob|tree)\/([^/]+)\/(.*))?\/?$/);
       if (!github) return url;
@@ -110,14 +111,20 @@ async function prepareContent({ sources, stage, packages, overrides }) {
       if (!github[2]) relative = originals.has(`${selected.key}:README.md`) ? 'README.md' : 'README.mdx';
       else {
         if (![selected.defaultBranch, selected.sha].includes(github[3])) return url;
+        defaultBranchLink = github[3] === selected.defaultBranch && github[3] !== selected.sha;
         relative = decodeURIComponent(github[4]);
       }
     } else if (/^[a-z][a-z\d+.-]*:/i.test(target)) return url;
     else relative = target.startsWith('/') ? decodeURIComponent(target.slice(1)) : posix.normalize(posix.join(posix.dirname(file), decodeURIComponent(target)));
     if (relative === '..' || relative.startsWith('../')) throw new Error(`Link escapes source ${source.key}:${file}: ${url}`);
-    if (image) return `${await asset(selected, relative, `${source.key}:${file}`)}${suffix}`;
     const candidates = [relative, `${relative}.md`, `${relative}.mdx`, posix.join(relative, 'index.md'), posix.join(relative, 'index.mdx'), posix.join(relative, 'README.md')];
     const page = candidates.map((candidate) => originals.get(`${selected.key}:${candidate}`)).find(Boolean);
+    if (defaultBranchLink && !page) {
+      // An explicit moving-branch URL can refer to a file newer than the pinned release.
+      try { await safeFile(selected, relative); }
+      catch (error) { if (error.cause?.code === 'ENOENT') return url; throw error; }
+    }
+    if (image) return `${await asset(selected, relative, `${source.key}:${file}`)}${suffix}`;
     if (page) return `${pageUrl(page.id)}${suffix}`;
     // Downloads are copied; source files remain inspectable at their pinned revision.
     if (/\.(?:png|jpe?g|gif|svg|webp|avif|ico|pdf|zip|mp4|webm|woff2?)$/i.test(relative)) return `${await asset(selected, relative, `${source.key}:${file}`)}${suffix}`;

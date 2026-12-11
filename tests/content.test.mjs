@@ -322,3 +322,27 @@ test('restores all prior outputs when publishing a prepared set fails partway', 
   assert.equal(await readFile(path.join(build, 'public/media/image.svg'), 'utf8'), 'old');
   assert.equal(await readFile(path.join(build, 'pages.json'), 'utf8'), '["old"]');
 });
+
+test('retains explicit default-branch URLs absent from the pinned release without probing the network', async (t) => {
+  const branchOnly = 'https://github.com/toolframe/toolframe-fastmcp/blob/main/docs/macos-intel.md?plain=1#requirements';
+  const { root, source } = await fixture(t, {
+    'README.md': `# Core\n\n[Newer guide](${branchOnly})\n[Released guide](https://github.com/toolframe/toolframe-fastmcp/blob/main/docs/guide.md#setup)\n[Source](https://github.com/toolframe/toolframe-fastmcp/blob/main/src/plugin.py?plain=1#L2)\n[Directory](https://github.com/toolframe/toolframe-fastmcp/tree/main/src/)`,
+  });
+  const fastmcp = await fixture(t, { 'README.md': '# FastMCP', 'docs/guide.md': '# Guide', 'src/plugin.py': 'print("released")' }, 'plugins/fastmcp', 'toolframe/toolframe-fastmcp');
+  await importContent({ root, sources: [source, fastmcp.source] });
+  const text = await output(root, 'core/README.md');
+  assert.ok(text.includes(`[Newer guide](${branchOnly})`));
+  assert.ok(text.includes('[Released guide](/toolframe-docs/plugins/fastmcp/guide/#setup)'));
+  assert.ok(text.includes('[Source](https://github.com/toolframe/toolframe-fastmcp/blob/abc123/src/plugin.py?plain=1#L2)'));
+  assert.ok(text.includes('[Directory](https://github.com/toolframe/toolframe-fastmcp/tree/abc123/src/)'));
+});
+
+for (const [name, link, pattern] of [
+  ['relative missing page', '[Missing](docs/missing.md)', /Missing dependency core:docs\/missing.md.*referenced by core:README.md/],
+  ['relative missing image', '![Missing](missing.svg)', /Missing dependency core:missing.svg.*referenced by core:README.md/],
+  ['explicit pinned-SHA missing page', '[Missing](https://github.com/toolframe/toolframe-core/blob/abc123/docs/missing.md)', /Missing dependency core:docs\/missing.md.*referenced by core:README.md/],
+  ['explicit pinned-SHA missing image', '![Missing](https://github.com/toolframe/toolframe-core/blob/abc123/missing.svg)', /Missing dependency core:missing.svg.*referenced by core:README.md/],
+]) test(`still diagnoses ${name} with moving-branch fallback enabled`, async (t) => {
+  const { root, source } = await fixture(t, { 'README.md': `# Core\n\n${link}` });
+  await assert.rejects(importContent({ root, sources: [source] }), pattern);
+});
