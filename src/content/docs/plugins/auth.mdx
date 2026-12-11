@@ -1,0 +1,70 @@
+---
+title: Access passwords and user authority
+description: Give people scoped access to a Toolframe application, verify protected sign-in, and manage the lifetime of credentials and sessions.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+A receptionist needs to read the Entry Register without changing records or managing plugins. Create a password grant containing `entry-register.read`, then test that grant in a separate browser session.
+
+The `auth` plugin owns access password records, browser sessions, admitted federated users, and agent grants. Core checks those decisions at application entrances. [Dashboard authentication](../dashboard-auth/) supplies the screens used to manage them.
+
+## Issue a read-only password
+
+The [quick-start application](../../core/quick-start/) includes `auth`, `dashboard-auth`, and SQL storage. For another running application, install the authority and its management interface.
+
+```sh
+toolframe --home ./my-app plugin add pypi:toolframe-auth --enable
+toolframe --home ./my-app plugin add pypi:toolframe-dashboard-auth --enable
+```
+
+The authority needs an enabled SQL provider bound to `toolframe.sql`. The management screens need [Streamlit Dashboard](../streamlit-dashboard/).
+
+<Steps>
+
+1. Run `toolframe --home ./my-app open` and follow the operator link. Open **Access passwords**.
+2. Under **New access password**, enter a name such as `Reception read-only`. Clear **All business scopes (including future plugins)** and select `entry-register.read` from the plugin's scopes.
+3. Select **Set expiry** if the access should end after the shift or assignment. Leave the password field blank for a suggested password, or enter one containing 8–32 characters.
+4. Choose **Create password** and copy the displayed password. It cannot be retrieved later from the record list.
+5. Check **Access by entrance**. Creating the first password switches Dashboard access to `protected`. If the screen reports that the policy update could not be confirmed, refresh and explicitly select protected mode in **Application access policy**.
+6. Copy the origin from the current `serve` output, append `/_toolframe/auth/login`, and open it in a private browser window. Sign in with the new password. The quick start uses `--port 0`. Use this run's port rather than an address saved from a previous run. Entry Register should be visible, while write actions and operator management remain unavailable to this grant.
+
+</Steps>
+
+A password name identifies the access grant. For named users signing in through an identity provider, configure [OIDC](../oidc-auth/) and manage the admitted user through **User access**.
+
+## Set the boundary explicitly
+
+Set protected access in the existing `toolframe.toml` access section.
+
+```toml
+[access]
+mode = "protected"
+auth_provider = "auth"
+dashboard_auth = "dashboard-auth"
+failure_mode = "closed"
+```
+
+Apply manual configuration edits with `toolframe --home ./my-app apply`. With `failure_mode = "closed"`, an unavailable authentication provider denies protected business access. `failure_mode = "public"` instead permits anonymous business access when authentication is unavailable.
+
+Dashboard access starts `public`. New applications write `failure_mode = "closed"` explicitly. Older configurations that omit that field retain the `public` failure behavior. Check both fields when protecting an existing application.
+
+<Aside type="caution" title="Protect each entrance you use">
+  Dashboard and service access use this policy. `/mcp` has a separate [MCP access policy](../mcp-auth/). llms documents and explicitly public HTTP business methods remain public.
+</Aside>
+
+## Change or end a grant
+
+Choose a record on **Access passwords**, adjust its scopes or expiry, and select **Save password grant**. Use **Revoke password** to withdraw it. Changes invalidate the password's existing sessions, so the user must sign in again with a still-valid grant.
+
+Keep **All business scopes (including future plugins)** cleared when a password should remain limited to today's selected operations. That option expands business access as new plugins are added. System administration scopes are separate.
+
+By default, sessions expire after 86,400 seconds of inactivity or 604,800 seconds in total. To shorten both limits, merge these settings into the authority's configuration and apply them.
+
+```toml
+[plugins.auth.config]
+session_idle_seconds = 3600
+session_max_seconds = 28800
+```
+
+A password's own expiry can end access earlier. Preserve the application home, SQL data, and managed secret files when moving the application. Use the [operations guide](../../core/operations/) for that workflow.

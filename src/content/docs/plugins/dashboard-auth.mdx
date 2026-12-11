@@ -1,0 +1,70 @@
+---
+title: Dashboard sign-in and access management
+description: Use the sign-in page and Dashboard screens to manage password grants, admitted users, MCP keys, and connected agents.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+When a colleague opens a protected application, they need a sign-in screen. When an operator changes that colleague's access, they need a management screen. `dashboard-auth` provides both presentations, backed by the shared [auth authority](../auth/).
+
+Core serves the sign-in entry at `/_toolframe/auth/login` and handles the resulting browser session. The plugin renders that page. `auth` verifies the password and stores the grant. Installing this presentation alone does not change the application's access policy.
+
+## Open the application with the right identity
+
+<Tabs>
+  <TabItem label="Business user">
+
+    Use the application origin supplied by its operator and append `/_toolframe/auth/login`. For a local quick-start application, copy the origin from the current `serve` output. `--port 0` can change it after a restart. On the sign-in page, enter your **Access password** and choose **Sign in**. You return to the requested application page, or its configured landing page.
+
+    If the application has configured OIDC providers, the page also offers **Continue with** links. Choose your provider and finish its sign-in flow. The operator must have admitted your identity before your first successful sign-in.
+
+    After signing in, the Dashboard sidebar contains the pages permitted by your grant. If you can read records but cannot edit them, ask the operator to check your business scopes.
+
+  </TabItem>
+  <TabItem label="Operator">
+
+    Get an operator link from the application machine.
+
+    ```sh
+    toolframe --home ./my-app open
+    ```
+
+    Follow the returned operator link, which uses the application's current endpoint. Use this identity to configure access and manage plugins. Share a business password or OIDC invitation with colleagues rather than the operator link.
+
+  </TabItem>
+</Tabs>
+
+## Add the management screens
+
+With SQL storage and Core running, install the authority, the Dashboard, and this presentation if they are not already installed.
+
+```sh
+toolframe --home ./my-app plugin add pypi:toolframe-auth --enable
+toolframe --home ./my-app plugin add pypi:toolframe-streamlit-dashboard --enable
+toolframe --home ./my-app plugin add pypi:toolframe-dashboard-auth --enable
+```
+
+The default Core configuration selects `dashboard-auth` as the login presentation. Open the Dashboard as an operator and look for these pages.
+
+| Page | Use it to | Required scope |
+| --- | --- | --- |
+| Access passwords | Create, edit, expire, or revoke password grants | `system.auth.passwords` |
+| User access | Change permissions or disable an admitted federated user | `system.auth.users` |
+| MCP keys | Generate and revoke bearer keys for MCP clients | `system.auth.mcp_keys` |
+| Connected agents | Review and revoke your own delegated agent connections | `system.auth.self` |
+
+Core supplies an operator with the authority to manage these screens. A business-only password does not gain administration permissions merely by opening their URLs. Changing access policies also requires `system.settings.manage`.
+
+## Follow up after granting access
+
+For a password grant, use the [password workflow](../auth/#issue-a-read-only-password) and test it in a separate browser session. The **Password records** table shows its expiry and use times without exposing the original password.
+
+For a federated user, wait for their first admitted sign-in. Then open **User access**, choose the user, edit **Permissions**, and select **Save user access**. Selecting **Disable user** also revokes their sessions and agent grants.
+
+For a departing agent connection, open **Connected agents** as the user who authorized it and choose **Revoke access**. The connection becomes revoked while that user's Dashboard session remains signed in. This is different from revoking an independently generated [MCP key](../mcp-auth/).
+
+## If sign-in or a page is unavailable
+
+A **Login is unavailable** response means Core could not obtain a login presentation. Check `auth` and `dashboard-auth` with `toolframe --home ./my-app status --explain`.
+
+If the login page works but management pages are missing, check that `streamlit-dashboard` is enabled and that the current grant has the required scope. **No admitted users have signed in yet** on **User access** means nobody has completed their first admitted sign-in. Check their OIDC admission and sign-in flow.

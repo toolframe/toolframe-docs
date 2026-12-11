@@ -1,0 +1,66 @@
+---
+title: Protect MCP with bearer keys
+description: Require a separate key for each MCP client, choose its business permissions, and revoke or rotate the key without changing Dashboard passwords.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+Give an inventory assistant permission to read entries without giving it the password your colleagues use in the browser. `mcp-auth` issues scoped bearer keys for the application's `/mcp` entrance.
+
+A Dashboard password and an MCP key are separate credentials. The MCP provider checks the key through Core on requests. An existing MCP session does not bypass revocation or expiry.
+
+## Create the client's key
+
+These steps assume [FastMCP](../fastmcp/), SQL storage, and the [Dashboard access screens](../dashboard-auth/) are available.
+
+<Steps>
+
+1. Add the credential provider to the running application.
+
+   ```sh
+   toolframe --home ./my-app plugin add pypi:toolframe-mcp-auth --enable
+   ```
+
+   `mcp-auth` requires SQL storage. It can also verify delegated OAuth credentials when an [OIDC provider](../oidc-auth/) is connected.
+
+2. Run `toolframe --home ./my-app open`. On **MCP keys**, expand **MCP access policy**, select `protected`, and choose **Save MCP access policy**. The page should report that MCP requires a bearer key for every request.
+3. Under **New MCP key**, enter `Inventory assistant`, select the `entry-register.read` business permission, and choose an expiry if needed. At least one business permission is required.
+4. Choose **Generate key**. Copy the token immediately. The service stores a digest, and the full token cannot be retrieved later.
+5. Copy the origin from the current `toolframe --home ./my-app serve` output and append `/mcp`. The quick start uses `--port 0`, so the port can change after a restart. For an origin of `http://127.0.0.1:54321`, use this URL and authorization header.
+
+   ```text
+   URL: http://127.0.0.1:54321/mcp
+   Authorization: Bearer YOUR_GENERATED_KEY
+   ```
+
+   Replace `54321` with your actual current port and `YOUR_GENERATED_KEY` with the generated value. Update the URL when the port changes. Use the application's HTTPS address for a remote connection.
+
+6. Refresh the client's tools and call `entry-register__list_entries`. On **MCP keys**, choose **Refresh keys** and check the key's **Last used** value.
+
+</Steps>
+
+## Confirm protected mode
+
+Installing the credential provider does not switch MCP to protected mode. Its default policy is `public`. You can also set the policy through the existing `toolframe.toml` section.
+
+```toml
+[mcp_access]
+mode = "protected"
+auth_provider = "mcp-auth"
+```
+
+Apply manual edits with `toolframe --home ./my-app apply`. Protected MCP becomes unavailable when its authentication provider is unavailable. It does not fall back to public access.
+
+Test from a client without a key as well as the configured client. The uncredentialed client should fail to authenticate. If the configured client connects but has no useful tools, check its selected scopes and the enabled business plugin's resources.
+
+<Aside type="note" title="Keys grant selected business permissions">
+  MCP keys cannot carry system administration scopes or an all-business wildcard. A non-operator can issue only permissions they already hold and cannot extend a key beyond their own grant's expiry.
+</Aside>
+
+## Rotate a key without interrupting the replacement
+
+Create a new key for the same client, update the client's stored header, and make a successful tool call with it. Then select the old record under **Key to revoke** and choose **Revoke key**. The old key should fail on its next authenticated request.
+
+Use a separate key for each client so you can revoke one connection without changing the others. **Key records** shows masked keys, selected permissions, expiry, and use times.
+
+A key rejected immediately after creation often indicates a copied token with extra characters, the wrong application URL, or an expiry that has already passed. A user who needs browser-based consent and a named identity can use [OIDC delegation](../oidc-auth/) instead of a manually distributed key.

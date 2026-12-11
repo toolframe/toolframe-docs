@@ -1,0 +1,106 @@
+---
+title: Company sign-in and agent consent
+description: Connect an OpenID Connect identity provider, admit named users, and let those users authorize revocable MCP agent connections.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+A facilities team already signs in through its company's identity provider. Connect that provider to Toolframe so a named user can open the application and authorize an assistant to read the equipment register.
+
+`oidc-auth` verifies the upstream sign-in and serves Toolframe's OAuth authorization flow. [auth](../auth/) owns the local user's permissions and agent grants. Core runs the browser entry points, and [mcp-auth](../mcp-auth/) checks delegated credentials at `/mcp`.
+
+## Prepare the identity provider
+
+Start with a running application that has SQL storage, `auth`, and `dashboard-auth`. Install `mcp-auth` and FastMCP if you also want agent connections.
+
+Register Toolframe as a confidential client with your identity provider. Choose a provider ID such as `company`, then register this exact callback for the example application origin.
+
+```text
+https://equipment.example.com/_toolframe/oidc/callback/company
+```
+
+Obtain the issuer, discovery URL, client ID, and client secret. Save the secret in a regular file readable by the provider worker with mode `0600`. Set `client_secret_file` to its absolute path. The example below uses `/run/secrets/company-oidc-client`. An optional `ca_file` can point to a private CA bundle.
+
+## Configure one admitted user
+
+In `toolframe.toml`, register the provider together with its required configuration. Merge the following into the matching sections, preserving your application ID and existing plugin settings. Replace the example origin, provider details, and subject with your actual values.
+
+```toml
+[application]
+public_url = "https://equipment.example.com"
+
+[access]
+mode = "protected"
+failure_mode = "closed"
+oidc_provider = "oidc-auth"
+
+[plugins.oidc-auth]
+source = "pypi:toolframe-oidc-auth"
+enabled = true
+
+[plugins.oidc-auth.config]
+public_url = "https://equipment.example.com"
+scopes = ["entry-register.read"]
+
+[plugins.oidc-auth.config.providers.company]
+label = "Company account"
+issuer = "https://identity.example.com"
+server_metadata_url = "https://identity.example.com/.well-known/openid-configuration"
+client_id = "toolframe-equipment"
+client_secret_file = "/run/secrets/company-oidc-client"
+
+[[plugins.auth.config.federated_identities]]
+issuer = "https://identity.example.com"
+subject = "facilities-user-1042"
+label = "Facilities reader"
+scopes = ["entry-register.read"]
+```
+
+The application and OIDC `public_url` values must match. Use an HTTPS origin. For local testing, you can use an HTTP loopback origin. The default delegated resource is that origin plus `/mcp`.
+
+For local testing, take the origin from the current `serve` output and use its actual port in both settings and the registered callback. A quick-start application using `--port 0` can change ports after a restart. Update those settings if it does, or configure a stable port for repeated sign-ins.
+
+The admission rule matches the identity provider's exact issuer and stable subject, not its display name or email address. The configured scopes must exist in the application's scope catalog. This example assumes Entry Register is enabled.
+
+Apply the completed configuration.
+
+```sh
+toolframe --home ./my-app apply
+```
+
+<Steps>
+
+1. Open the application in a separate browser session and choose **Continue with Company account** on the sign-in page.
+2. Complete the upstream sign-in. The admitted user should return to the application and see the pages allowed by `entry-register.read`.
+3. As an operator, open **User access**. The user should now appear. Change their permissions there after the first sign-in. Selecting **Disable user** withdraws their sessions and agent grants.
+
+</Steps>
+
+Removing an admission rule prevents that rule from admitting a new identity. Manage an already-created local user through **User access** when withdrawing access.
+
+## Let a user connect an agent
+
+For an agent that supports OAuth authorization, configure its client registration in the OIDC provider. Use the exact client ID and callback address expected by that agent for a static registration.
+
+```toml
+[[plugins.oidc-auth.config.clients]]
+client_id = "equipment-assistant"
+client_name = "Equipment assistant"
+redirect_uris = ["http://127.0.0.1:8765/callback"]
+```
+
+Replace the example callback with the agent's actual redirect URI. Dynamic registration is disabled by default. Set `dynamic_registration = true` under `[plugins.oidc-auth.config]` when your chosen client needs it.
+
+Apply the registration, select protected [MCP access](../mcp-auth/#confirm-protected-mode), and add `https://equipment.example.com/mcp` in the agent. Its authorization flow should open **Connect an agent**, showing the client, resource, callback, and requested business scopes. The named user chooses **Allow access** or **Cancel**.
+
+A shared password or operator session cannot approve a user's agent grant. Sign in through the identity provider for that step. Granted scopes remain bounded by the user's current permissions. The agent cannot gain system administration scopes.
+
+## Verify and revoke a connection
+
+Open **Connected agents** as the authorizing user. Confirm the client name, resource, and permissions, then try a read operation from the agent. To end the connection, choose **Revoke access**. The agent's next credential check should fail while the user's browser session remains signed in.
+
+The discovery endpoints are `/.well-known/oauth-authorization-server/oauth` and `/.well-known/oauth-protected-resource/mcp`. If a client cannot start authorization, confirm these are reachable at the configured public origin and inspect `toolframe --home ./my-app status --explain`.
+
+<Aside type="tip" title="Keep the two sign-ins distinct">
+  The company's identity provider authenticates the person. Toolframe issues its own resource-bound agent credentials after consent. Configure the allowed Toolframe business scopes rather than passing an upstream identity-provider token to the MCP endpoint.
+</Aside>

@@ -1,0 +1,134 @@
+---
+title: Web applications
+description: Build an HTML interface with Python routes, packaged assets, and a public URL selected in Toolframe configuration.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+A shift handover board needs a browser page, a form, and a stable address. Use the Web plugin when you want to control that HTML interface while keeping business operations in a Toolframe plugin.
+
+Web serves `web.app` resources. Each resource names a Python app factory and an asset manifest. Core assigns its public URL. Choose [Streamlit Dashboard](../streamlit-dashboard/) when Python widgets and a navigation sidebar fit the task.
+
+## Start with a working Notes interface
+
+These commands assume an application is already running at `./my-app`, as in the [quick start](../../core/quick-start/), with SQL storage enabled. Copy the origin from the current `serve` output, including its assigned port. The quick start uses `--port 0`, so use the new origin after each restart.
+
+<Steps>
+
+1. Install the Web provider and generate a plugin called `handover`.
+
+   ```sh
+   toolframe --home ./my-app plugin add pypi:toolframe-web --enable
+   toolframe --home ./my-app plugin new handover --template toolframe-web/notes
+   ```
+
+   The generated source lives in `my-app/plugins/handover`. It includes a notes service, HTML templates, browser assets, and a `web.app` resource named `main`.
+
+2. Install the generated plugin.
+
+   ```sh
+   toolframe --home ./my-app plugin add ./my-app/plugins/handover --enable
+   ```
+
+   Capturing the source prepares its declared assets and packages the plugin. Check its result with `toolframe --home ./my-app plugin status handover --check`.
+
+3. Give the interface a public address. In `toolframe.toml`, set the top-level `schema_version` to `2`, then add these gateway settings, preserving the application's other settings.
+
+   ```toml
+   schema_version = 2
+
+   [gateway]
+   landing_target = "web.handover.main"
+
+   [gateway.mounts."web.handover.main"]
+   prefix = "/handover"
+
+   [gateway.mounts."provider.dashboard"]
+   prefix = "/dashboard"
+   ```
+
+   `web.handover.main` identifies the owner `handover` and its resource `main`. The Dashboard mount keeps its existing management interface reachable at `/dashboard/`.
+
+4. Apply the configuration.
+
+   ```sh
+   toolframe --home ./my-app apply
+   toolframe --home ./my-app open
+   ```
+
+   Append `/handover/` to this run's origin and open that URL. Create a note, then refresh. Confirm that the note remains. The application landing target now points to this interface.
+
+</Steps>
+
+## Add a read-only route
+
+In the generated `src/toolframe_handover/web/app/__init__.py`, define a handler and route.
+
+```python
+from toolframe_sdk import WebRoute
+from toolframe_web import json
+
+
+async def status(request, ctx):
+    return json({"board": "handover", "revision": ctx.revision})
+
+
+status_route = WebRoute("status", "/status", ("GET",), status)
+```
+
+Add `status_route` to the existing `routes` tuple returned by `app()`. After reloading the local-source plugin as described below, append `/handover/status` to this run's origin to read the JSON response. The route path is relative to the mount. The Python handler stays the same if you move the board to another prefix.
+
+In another handler, use `ctx.url("status")` to generate its address. Use `ctx.url("update", {"id": note_id})` for the template's existing update route. These helpers retain the configured mount.
+
+## Package a local image
+
+Add a workflow illustration to the board. Save it as `src/toolframe_handover/web/shift-guide.svg`.
+
+```xml
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 40">
+  <text x="8" y="26">Capture → Review → Hand over</text>
+</svg>
+```
+
+Append an entry to the generated `web-assets.toml`.
+
+```toml
+[[files]]
+path = "shift-guide.svg"
+source = "src/toolframe_handover/web/shift-guide.svg"
+```
+
+Add the image to the generated page template.
+
+```html
+<img src="{{ ctx.asset('shift-guide.svg') }}" alt="Capture, review, then hand over">
+```
+
+Keep the template's `asset_tags(ctx)` call. It emits the manifest's styles and scripts, plus request metadata. `ctx.asset()` generates a revisioned asset URL under the current mount. It also rejects undeclared asset names.
+
+This tutorial installed `handover` from `./my-app/plugins/handover`. Reload captures that directory again, runs its asset preparation, and activates the new candidate.
+
+```sh
+toolframe --home ./my-app plugin reload handover
+```
+
+Refresh the page at the current origin. The image should load from a URL under `/handover/_tf/assets/`.
+
+If you originally installed a wheel or index package, first point the plugin at this edited local source, then activate it.
+
+```sh
+toolframe --home ./my-app plugin update handover --source ./my-app/plugins/handover
+toolframe --home ./my-app plugin reload handover
+```
+
+`plugin update` stages the candidate. `plugin reload` activates it. To inspect a distributable wheel separately, run `toolframe --home ./my-app web prepare ./my-app/plugins/handover`. The result reports the wheel path and SHA-256.
+
+## Connect forms and services
+
+The generated handlers use the plugin's notes service. Keep that separation when adding features. Let handlers translate HTTP input and service methods own business rules and storage. A request-scoped call such as `await ctx.call("handover.notes@1/list", {})` names the service, API version, and method. It carries the current Web request's admitted identity.
+
+<Aside type="tip" title="Keep the form metadata">
+  HTML forms need `ctx.form_fields()` for `_tf_csrf` and `_tf_revision`. The generated Notes form already includes them. Preserve those fields when changing its layout. A page refresh provides fresh request metadata after an application update.
+</Aside>
+
+Access follows Core's configured business access policy and the resource, route, and service scopes. Configure [authentication](../auth/) before offering a protected board. Continue with [plugin authoring](../../sdk/authoring/) to add your own business operations.

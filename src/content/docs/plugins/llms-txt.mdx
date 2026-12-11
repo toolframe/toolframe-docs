@@ -1,0 +1,75 @@
+---
+title: Publish llms.txt documents
+description: Give agents an index of application guidance and publish Markdown documents owned by your business plugins.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+An assistant that can call a tool still needs to know what the tool means. For an equipment register, publish a short guide explaining which asset tags to use and when a write needs human review. The llms.txt provider serves that guidance independently of the MCP connection.
+
+With the [quick-start application](../../core/quick-start/) running, copy the origin from its current `serve` output. It includes the port assigned for this run. `--port 0` can assign a different one after a restart.
+
+Replace the example origin below with that value, then inspect the index and an individual document.
+
+```sh
+APP_ORIGIN='http://127.0.0.1:54321'
+curl "$APP_ORIGIN/llms.txt"
+curl "$APP_ORIGIN/llms/entry-register/usage.md"
+```
+
+The index should contain a link to the Entry Register guide. Each link names its owner and document ID, so two plugins can both publish a document called `usage`.
+
+## Add a document to your plugin
+
+Save the following as `src/toolframe_equipment/guidance/asset-tags.md`, and include that file as package data in your wheel.
+
+```md
+# Look up an asset tag
+
+Use the tag printed on the equipment label, including its prefix.
+Read the matching record before proposing a change of owner.
+If the tag is unreadable, ask the operator to identify the equipment.
+```
+
+Register it in your plugin definition's `resources` tuple.
+
+```python
+from toolframe_sdk import Resource
+
+asset_tag_guide = Resource(
+    id="asset_tags",
+    kind="llms.document",
+    title="Working with equipment tags",
+    data={
+        "package": "toolframe_equipment",
+        "path": "guidance/asset-tags.md",
+    },
+)
+```
+
+Install the provider if needed.
+
+```sh
+toolframe --home ./my-app plugin add pypi:toolframe-llms-txt --enable
+```
+
+For a business plugin installed from a local source directory, reload it after adding the document to its package data. If you distribute a wheel, install the rebuilt wheel through your plugin update workflow. For owner `equipment`, `/llms.txt` should now link to `/llms/equipment/asset_tags.md`. Opening that URL should return the text you packaged. An unknown owner or document ID returns 404.
+
+## Make the index useful
+
+The provider lists documents in owner-and-ID order. Titles become link text. Give each document a task-specific title so a reader can decide whether to open it.
+
+Add an introduction to explain the application's purpose.
+
+```toml
+[plugins.llms-txt.config]
+intro = "Equipment register guidance. Read the relevant guide before proposing a record change."
+```
+
+Apply the configuration, then fetch `/llms.txt` again. The introduction should appear before the document links. The default introduction is empty. An empty catalog produces an empty index unless you configure one.
+
+<Aside type="caution" title="Publish public guidance">
+  `/llms.txt` and `/llms/...` remain public, including when Dashboard or MCP access is protected. Package instructions suitable for any visitor. Keep credentials and private records in the application's protected services.
+</Aside>
+
+Register each document you want the provider to publish. Use [FastMCP](../fastmcp/) to expose callable operations and [SDK authoring](../../sdk/authoring/) to package the business plugin.

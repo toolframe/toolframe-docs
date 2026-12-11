@@ -1,0 +1,92 @@
+---
+title: Streamlit Dashboard
+description: Open Toolframe's Dashboard, work with plugin pages, and add a Python-rendered page that uses declared business services.
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+For a weekly review, an operator may need a table of recent records and a button to capture a new one. Streamlit Dashboard hosts these Python-rendered pages alongside Toolframe's plugin management screen.
+
+If you followed the [Entry Register quick start](../../core/quick-start/), the Dashboard is already installed. Open it with the CLI.
+
+```sh
+toolframe --home ./my-app open
+```
+
+Open the returned link. It uses the application's current endpoint. If entering the address manually, copy the origin from this run's `serve` output and append the configured Dashboard path. The quick start uses `--port 0`, so the port may change after a restart.
+
+The operator link grants operator access, so use a [business access password](../auth/) when inviting someone to use the application.
+
+## Find the right page
+
+The sidebar lists the `dashboard.page` resources allowed by your access grant. In the demo, choose **Entry Register** to work with records. **Plugin management** appears for callers with `system.plugins.read`.
+
+Check the access header for **Local control**, **Protected access**, or **Public access mode**. If a page is missing, check whether your grant includes its required scopes. If no pages qualify, the Dashboard says **No Dashboard pages are available for this access grant.**
+
+The Dashboard runs behind Core's gateway. Open the application's address or the link from `toolframe open`, rather than a provider worker's private listener. When the Dashboard is mounted at `/dashboard/`, navigation remains under that prefix.
+
+## Add your own review page
+
+Use this provider when Streamlit widgets suit your interface and you want to call business services from Python. For custom HTML routes and browser assets, choose [Web](../web/).
+
+<Tabs>
+  <TabItem label="Create a Notes page">
+
+    Generate a Notes page in your running application. Enable SQL storage first.
+
+    ```sh
+    toolframe --home ./my-app plugin add pypi:toolframe-streamlit-dashboard --enable
+    toolframe --home ./my-app plugin new review-notes --template toolframe-streamlit-dashboard/notes
+    toolframe --home ./my-app plugin add ./my-app/plugins/review-notes --enable
+    ```
+
+    Open the Dashboard and choose **Notes**. Capture a short note and refresh the page. The generated business plugin stores the note through SQL. The Dashboard renders it.
+
+  </TabItem>
+  <TabItem label="Change the renderer">
+
+    Edit the generated `src/toolframe_review_notes/page.py` to show a read-only review using the existing service.
+
+    ```python
+    from toolframe_sdk import PageContext
+
+
+    def render(context: PageContext):
+        import streamlit as st
+
+        notes = context.services.require("review-notes.notes", version=1)
+        result = notes.call("list_notes", {"limit": 20})
+        st.title("Weekly review")
+        st.dataframe(result["notes"], hide_index=True)
+    ```
+
+    Because this example installed the plugin from its local source directory, `toolframe --home ./my-app plugin reload review-notes` captures those edits and activates them. The next page render should show **Weekly review** and the stored notes.
+
+  </TabItem>
+</Tabs>
+
+## How a page becomes visible
+
+The generated plugin registers this page resource.
+
+```python
+from toolframe_sdk import Resource
+
+page = Resource(
+    id="notes",
+    kind="dashboard.page",
+    title="Notes",
+    required_scopes=("review-notes.read",),
+    data={"entrypoint": "toolframe_review_notes.page:render", "order": 10},
+)
+```
+
+Add such resources to the plugin definition's `resources` tuple. The renderer must be a synchronous callable accepting `PageContext`. Pages sort by `order`, then resource key. Their navigation path uses the owner and resource ID, such as `review-notes--notes`.
+
+Use `context.can("review-notes.write")` to disable a write button for readers. Service authorization checks each method call. Use access grants to control permissions.
+
+<Aside type="note" title="A page is part of an application">
+  The provider accepts whole `dashboard.page` resources. Keep reusable data operations in your business plugin and call them through `context.services`, so the same operations can also support a Web interface or MCP tool.
+</Aside>
+
+See [SDK authoring](../../sdk/authoring/) for packaging a plugin, or [Dashboard authentication](../dashboard-auth/) for the access management pages.

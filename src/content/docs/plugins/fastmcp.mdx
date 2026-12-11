@@ -1,0 +1,85 @@
+---
+title: MCP tools with FastMCP
+description: Connect an MCP client to Toolframe, discover authorized tools, and publish a business operation as an MCP tool resource.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+Connect an assistant to the Entry Register application and ask it to list recent entries. The FastMCP provider exposes the application's declared tools through Streamable HTTP at `/mcp`.
+
+Copy the origin (scheme, host, and port) from the current `toolframe --home ./my-app serve` output, then append `/mcp`. The quick start uses `--port 0`, so the assigned port can change each time you start Core.
+
+For example, if this run reports `http://127.0.0.1:54321`, enter the following in your MCP client's HTTP connection settings.
+
+```text
+http://127.0.0.1:54321/mcp
+```
+
+Use your actual port in place of `54321`, and update the client URL after a restart if it changes.
+
+The [quick-start application](../../core/quick-start/) includes FastMCP and the `entry-register__list_entries` tool. Business plugins publish the tools that this provider serves.
+
+## Connect and verify
+
+<Steps>
+
+1. If your application does not yet have an MCP provider, install it while Core is running.
+
+   ```sh
+   toolframe --home ./my-app plugin add pypi:toolframe-fastmcp --enable
+   ```
+
+2. Add `/mcp` to this run's origin and enter that URL in a client that supports Streamable HTTP. For protected access, configure the bearer key described in [MCP authentication](../mcp-auth/), or use [OIDC authorization](../oidc-auth/) with a compatible client.
+
+3. Refresh the client's tool list. Look for the owner-qualified name, such as `entry-register__list_entries`. Invoke it and compare the returned entries with the Dashboard.
+
+</Steps>
+
+A connected client sees only the resources permitted by its identity. Its tool list can be empty. Check that the business plugin is enabled and that the client's grant includes the tool's required scopes.
+
+## Publish an equipment lookup
+
+This example assumes your plugin already provides an `equipment.items` service with a read-only `lookup` method. Add a resource to expose it.
+
+```python
+from toolframe_sdk import Resource
+
+lookup_tool = Resource(
+    id="lookup",
+    kind="mcp.tool",
+    title="Look up equipment",
+    required_scopes=("equipment.read",),
+    data={
+        "service": "equipment.items",
+        "method": "lookup",
+        "description": "Find equipment by its asset tag.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"tag": {"type": "string", "minLength": 1}},
+            "required": ["tag"],
+            "additionalProperties": False,
+        },
+    },
+)
+```
+
+Include `lookup_tool` in the definition's `resources` tuple and declare `equipment.read` in its authorization scopes. The service method must also be declared for business use. After installing the plugin or reloading its local source, refresh the client. For owner `equipment`, the public tool name is `equipment__lookup`.
+
+The provider validates arguments against `input_schema` before dispatching to the plugin. An invalid asset tag produces an `invalid_input` error. When you declare an `output_schema`, the provider also checks the result. A mismatch produces `invalid_output`. Keep business validation in the service method too, since other interfaces can call it.
+
+## Reconnect after an idle session
+
+FastMCP uses stateful HTTP sessions. A provider's `session_idle_timeout` overrides the FastMCP setting. If neither is set, the timeout is 1,800 seconds. To set ten minutes, merge this into the provider's existing configuration and apply it.
+
+```toml
+[plugins.fastmcp.config]
+session_idle_timeout = 600
+```
+
+After a session expires, let the client reconnect and initialize a new session. Keep authentication configured on the client for each request.
+
+<Aside type="caution" title="MCP has its own access policy">
+  Dashboard sign-in does not protect `/mcp`. MCP access starts public. Select protected MCP access and configure its credentials before sharing a remote endpoint.
+</Aside>
+
+Use [SDK contracts](../../sdk/contracts/) to declare the underlying service and [llms.txt](../llms-txt/) to publish guidance about when a client should call it.
