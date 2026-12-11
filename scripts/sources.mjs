@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { cp, lstat, mkdir, mkdtemp, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, resolve, sep } from 'node:path';
+import { cp, lstat, mkdir, mkdtemp, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 
-const excluded = new Set(['.git', '.local', '.issues', 'node_modules', '.venv', '__pycache__']);
+const excluded = new Set(['.git', '.local', '.issues', '.worktrees', 'node_modules', '.venv', '__pycache__']);
 export function git(cwd, args, options = {}) {
   return execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe'], ...options });
 }
@@ -88,15 +88,35 @@ async function snapshot(repository, sha, target) {
 }
 
 async function preview(source, target) {
-  for (const entry of await readdir(source, { withFileTypes: true })) {
-    if (!included(entry.name)) continue;
-    const input = resolve(source, entry.name);
-    const output = resolve(target, entry.name);
-    if (entry.isSymbolicLink()) throw new Error(`Source symlinks are unsupported: ${input}`);
-    if (entry.isDirectory()) {
-      await mkdir(output, { recursive: true });
-      await preview(input, output);
-    } else if (entry.isFile()) await cp(input, output);
+  source = await realpath(source);
+  if (resolve(git(source, ['rev-parse', '--show-toplevel']).trim()) !== source) throw new Error(`Preview source must be a Git working tree: ${source}`);
+  // Include new authoring files while respecting the source's ignore rules.
+  const files = [...new Set(git(source, ['ls-files', '--cached', '--others', '--exclude-standard', '-z']).split('\0'))]
+    .filter((path) => safePath(path) && included(path));
+  for (const path of files) {
+    const input = resolve(source, path);
+    const output = resolve(target, path);
+    let actual;
+    let entry;
+    try {
+      actual = await realpath(input);
+      entry = await lstat(input);
+    } catch (error) {
+      // Deleted tracked files and unrelated broken links are absent in previews.
+      if (['ENOENT', 'ENOTDIR', 'ELOOP'].includes(error.code)) continue;
+      throw error;
+    }
+    const localTarget = relative(source, actual).split(sep).join('/');
+    if (!inside(source, actual) || !included(localTarget)) continue;
+    if (entry.isSymbolicLink()) {
+      // Keep internal aliases inside the staged tree; never follow external links.
+      if (!files.some((file) => file === localTarget || file.startsWith(`${localTarget}/`))) continue;
+      await mkdir(dirname(output), { recursive: true });
+      await symlink(relative(dirname(output), resolve(target, localTarget)), output);
+    } else if (entry.isFile()) {
+      await mkdir(dirname(output), { recursive: true });
+      await cp(input, output);
+    }
   }
 }
 

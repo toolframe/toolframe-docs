@@ -89,13 +89,14 @@ test('preview overrides include uncommitted documents and assets, excluding priv
   await assert.rejects(stageSources({ ...f, overrides: new Map([['core', 'relative']]) }), /must be absolute/);
 });
 
-test('rejects source overlaps and symlinks without removing previous output', async (t) => {
+test('rejects source overlaps and skips unrelated external symlinks', async (t) => {
   const f = await fixture(t);
   await stageSources(f);
   await assert.rejects(stageSources({ ...f, destination: f.root }), /Unsafe source destination/);
   await assert.rejects(stageSources({ ...f, destination: resolve(f.source, 'output') }), /overlaps source/);
   await symlink('/etc', resolve(f.source, 'docs/external'));
-  await assert.rejects(stageSources({ ...f, overrides: new Map([['core', f.source]]) }), /symlinks are unsupported/);
+  await stageSources({ ...f, overrides: new Map([['core', f.source]]) });
+  await absent(resolve(f.destination, 'core/docs/external'));
   assert.equal(await readFile(resolve(f.destination, 'core/README.md'), 'utf8'), '# Fixed\n');
 });
 
@@ -155,4 +156,32 @@ test('failed remote updates leave the index intact', async (t) => {
   const before = git(f.root, ['ls-files', '--stage']);
   await assert.rejects(updateSource({ ...f, key: 'core', revision: 'missing-tag' }), /Cannot resolve core revision/);
   assert.equal(git(f.root, ['ls-files', '--stage']), before);
+});
+
+test('previews a linked sibling worktree with ignored build output, environments, and unrelated symlinks', async (t) => {
+  const f = await fixture(t);
+  await writeFile(resolve(f.source, '.gitignore'), '/.worktrees/\n/build/\n/.venv/\n');
+  git(f.source, ['add', '.gitignore']);
+  git(f.source, ['commit', '-qm', 'ignore development output']);
+  const worktree = resolve(f.source, '.worktrees/docs-preview');
+  git(f.source, ['worktree', 'add', '-qb', 'docs-preview', worktree]);
+  await writeFile(resolve(worktree, 'README.md'), '# Uncommitted preview');
+  await writeFile(resolve(worktree, 'docs/new.md'), '# New guide\n![New](new.png)');
+  await writeFile(resolve(worktree, 'docs/new.png'), 'new image');
+  await rm(resolve(worktree, 'docs/image.svg'));
+  for (const name of ['.worktrees', 'build', '.venv']) {
+    await mkdir(resolve(worktree, name));
+    await writeFile(resolve(worktree, name, 'private.txt'), 'ignored development data');
+    await symlink('/not-present', resolve(worktree, name, 'broken'));
+  }
+  await symlink('/not-present', resolve(worktree, 'unrelated-broken'));
+  await symlink(f.base, resolve(worktree, 'unrelated-external'));
+  git(worktree, ['add', 'unrelated-external']);
+  await symlink('new.png', resolve(worktree, 'docs/image-alias.png'));
+  const [staged] = await stageSources({ ...f, overrides: new Map([['core', worktree]]) });
+  assert.equal(await readFile(resolve(staged.dir, 'README.md'), 'utf8'), '# Uncommitted preview');
+  assert.equal(await readFile(resolve(staged.dir, 'docs/new.md'), 'utf8'), '# New guide\n![New](new.png)');
+  assert.equal(await readFile(resolve(staged.dir, 'docs/image-alias.png'), 'utf8'), 'new image');
+  for (const path of ['.git', '.worktrees', 'build', '.venv', 'unrelated-broken', 'unrelated-external', 'docs/image.svg']) await absent(resolve(staged.dir, path));
+  assert.equal(git(worktree, ['rev-parse', 'HEAD']).trim(), git(f.source, ['rev-parse', 'HEAD']).trim());
 });
