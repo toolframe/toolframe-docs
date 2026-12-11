@@ -515,7 +515,9 @@ The dashboard sets these options programmatically during activation. The effecti
 
 ### Plugin-scoped AWS identities
 
-The candidate SDK lets Boto3 plugins select an identity from four private environment variables under their registered ID. The table uses the S3 provider's ID. Choose a named profile or a direct key pair, with a session token for temporary credentials. The SDK reads these values from the worker environment. They stay out of `toolframe.toml`, `context.config`, and settings diagnostics. Keep them out of application logs. See the [two-plugin example](../../plugins/object-store-s3/#give-two-boto3-plugins-different-identities).
+The table shows the candidate SDK's private AWS settings for the S3 provider's registered ID. In the deployment environment that starts Core, set either the profile selector or the direct key pair, adding a session token for temporary credentials. Core forwards the supplied private variables only to the runtime worker with that registered ID.
+
+Core returns `config_invalid` if public plugin configuration in TOML or a management request contains a reserved field, including inside a nested table or list. This check recognizes both bare names such as `aws_profile` and fully scoped names. The diagnostic identifies the field without disclosing its value. Keep the values out of `context.config` and application logs.
 
 | Variable | Default when unset | Who uses it and why |
 | --- | --- | --- |
@@ -524,7 +526,7 @@ The candidate SDK lets Boto3 plugins select an identity from four private enviro
 | `TOOLFRAME_PLUGIN__OBJECT_STORE_S3__AWS_SECRET_ACCESS_KEY` | Required with a direct access key | Authenticates the direct key pair. |
 | `TOOLFRAME_PLUGIN__OBJECT_STORE_S3__AWS_SESSION_TOKEN` | No session token | Accompanies the direct key pair when the credentials include a token. |
 
-An empty identity field, an unusable profile, a partial pair, a token alone, or a profile mixed with direct credentials fails explicitly. The worker uses Boto3's native credential chain, including an IAM role, only when all four private inputs are absent.
+A blank field, partial key pair, token alone, or profile mixed with direct credentials fails during session creation. A missing profile or one containing only a region also fails there. A role profile with refreshable credentials can fail later when Boto3 signs the first request. AWS checks a complete direct key pair on a signed request. With all four private inputs absent, the worker uses Boto3's native credential chain, including an IAM role. See the [two-plugin example](../../plugins/object-store-s3/#give-two-boto3-plugins-different-identities) and [S3 activation diagnostics](../../plugins/object-store-s3/#diagnose-s3-activation).
 
 </section>
 

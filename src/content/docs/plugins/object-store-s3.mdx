@@ -103,6 +103,20 @@ The object store opens its S3 client with `media-reader`. The example exporter o
 For direct credentials, supply the access key ID and secret access key under that plugin's prefix, plus the session token when using temporary credentials. Leave the profile selector unset for that plugin.
 To use the host's native Boto3 chain, including a workload IAM role, omit all four [plugin-scoped AWS identity variables](../../reference/environment/#plugin-scoped-aws-identities) for that plugin.
 
+After compatible releases are published, you can verify the two signers locally on macOS or Linux. Unpack the Core, SDK, and S3 source distributions into adjacent directories named `toolframe-core`, `toolframe-sdk`, and `toolframe-object-store-s3`. From the S3 directory, run the example with uv and Python 3.14.
+
+```sh
+uv run --no-project --python 3.14 scripts/aws_identity/verify.py \
+  --core ../toolframe-core --sdk ../toolframe-sdk --s3 .
+```
+
+The loopback S3 server checks that `media-reader` signs the media request and `billing-writer` signs the CSV write. The runner prints `PASS` for each successful case.
+
+### Diagnose S3 activation
+
+- `config_invalid` names the scoped variables to correct. A partial key pair, a profile mixed with direct credentials, or a profile with no credential source (for example, one containing only a region) stops activation before the bucket check.
+- `object_store_unavailable` after S3 denies `HeadBucket` means the request reached the service. Check the bucket, credentials, and permissions for the selected identity. The provider reports the denial without switching to another credential source.
+
 ### Replace retired S3 variables
 
 When upgrading to the S3 provider with plugin-scoped settings, update any startup scripts that use these variables. Preserve the values so the application continues to read the same objects.
@@ -114,5 +128,5 @@ When upgrading to the S3 provider with plugin-scoped settings, update any startu
 | `TOOLFRAME_S3_REGION` | `TOOLFRAME_PLUGIN__OBJECT_STORE_S3__REGION` |
 | `TOOLFRAME_S3_PREFIX` | `TOOLFRAME_PLUGIN__OBJECT_STORE_S3__PREFIX` |
 
-Remove the retired names from the environment that starts Core. The upgraded provider rejects them even when the replacements are set.
+Remove the retired names from the environment that starts Core. If a retired name is present, even alongside its replacement, preflight returns `config_invalid` and lists the old and new names.
 Restart the host, check provider status, and read a known object through its original consumer.

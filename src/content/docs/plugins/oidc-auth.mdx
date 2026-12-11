@@ -62,6 +62,8 @@ For local testing, take the origin from the current `serve` output and use its a
 
 The admission rule matches the identity provider's exact issuer and stable subject, not its display name or email address. The configured scopes must exist in the application's scope catalog. This example assumes Entry Register is enabled.
 
+Candidate deployments can supply `scopes` and `resources` as JSON arrays through the [OIDC environment overrides](../../reference/environment/#plugin-scoped-public-settings).
+
 Apply the completed configuration.
 
 ```sh

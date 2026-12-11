@@ -58,13 +58,31 @@ declares this property in `PluginDefinition.config_schema["properties"]`.
 }
 ```
 
-Suppose `[plugins.object-store-local.config]` in `toolframe.toml` sets
-`max_object_bytes = 1048576`. Start a compatible host with
-`TOOLFRAME_PLUGIN__OBJECT_STORE_LOCAL__MAX_OBJECT_BYTES=65536` and the worker
-receives the integer `65536` in `context.config["max_object_bytes"]`.
-Remove the override and restart to use the saved TOML value.
+For an application with the local object store installed, set a 1 MiB limit
+in `my-app/toolframe.toml`.
+
+```toml
+[plugins.object-store-local.config]
+max_object_bytes = 1048576
+```
+
+Start the compatible host with a 64 KiB limit for this deployment.
+
+```sh
+TOOLFRAME_PLUGIN__OBJECT_STORE_LOCAL__MAX_OBJECT_BYTES=65536 toolframe --home ./my-app serve
+```
+
+The worker receives the integer `65536` in `context.config["max_object_bytes"]`.
+Restart without the override to restore the saved limit of `1048576`.
 For the supported field types, names, and release requirements, see
 [plugin-scoped public settings](../reference/environment/#plugin-scoped-public-settings).
+
+In candidate builds, the SDK reads each Boto3 plugin's dedicated AWS settings
+from its worker environment. `toolframe_sdk.aws.PluginAwsIdentityError`
+identifies invalid private settings by variable name. Its message is safe to show
+to operators. Handle other AWS and operating-system exceptions with a
+plugin-defined message because their text can contain private values. See the
+[two-plugin session example](../plugins/object-store-s3/#give-two-boto3-plugins-different-identities).
 
 ## Start with a working plugin
 

@@ -67,9 +67,9 @@ An initialized Entry Register can create and read rows through its normal dashbo
 
 ## Upgrade the connection limit
 
-Provider 0.2.2 reads `TOOLFRAME_POSTGRES_CONNECTION_LIMIT`. When upgrading to releases of Core, the SDK, and the provider with plugin-scoped settings, rename this input to `TOOLFRAME_PLUGIN__SQL_POSTGRES__CONNECTION_LIMIT` wherever you set it, including a customized `--env-file`. Remove the old name in the same deployment revision. The candidate provider rejects it even when the replacement is also set.
+Provider 0.2.2 reads `TOOLFRAME_POSTGRES_CONNECTION_LIMIT`. When upgrading to releases of Core, the SDK, and the provider with plugin-scoped settings, rename this input to `TOOLFRAME_PLUGIN__SQL_POSTGRES__CONNECTION_LIMIT` wherever you set it, including a customized `--env-file`. Remove the old name in the same deployment revision. If the old name is present, alone or alongside its replacement, the candidate provider reports `postgres_config_invalid`. The message names both variables and omits their values.
 
-Alternatively, set `connection_limit` in `[plugins.sql-postgres.config]`. The range is 1–128 and the default is 16. Continue loading the generated private JSON for the application ID, DSN, and store credentials. Setup, backup, and restore use their existing operator variables. See the [PostgreSQL environment reference](../../reference/environment/#postgresql-runtime-credentials).
+Alternatively, set `connection_limit` in `[plugins.sql-postgres.config]`. Its range, default, and override are listed under [plugin-scoped public settings](../../reference/environment/#plugin-scoped-public-settings). Continue loading the generated private JSON for the application ID, DSN, and store credentials. Setup, backup, and restore use their existing operator variables. See the [PostgreSQL environment reference](../../reference/environment/#postgresql-runtime-credentials).
 
 ## Plan changes and recovery
 
