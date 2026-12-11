@@ -18,6 +18,7 @@ export default defineConfig({
       sidebar: createSidebar(pages),
       customCss: ['./src/styles/site.css'],
       components: { EditLink: './src/components/SourceLinks.astro' },
+      routeMiddleware: './src/starlightRouteData.ts',
       favicon: '/favicon.svg',
     }),
   ],
