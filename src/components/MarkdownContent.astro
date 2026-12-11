@@ -1,0 +1,30 @@
+---
+import MarkdownContent from '@astrojs/starlight/components/MarkdownContent.astro';
+---
+
+<MarkdownContent><slot /></MarkdownContent>
+
+<script>
+  import { pictureMediaForTheme } from '../lib/picture-theme.mjs';
+
+  const originalMedia = new WeakMap<HTMLSourceElement, string>();
+
+  function syncPictures() {
+    const theme = document.documentElement.dataset.theme;
+    if (theme !== 'light' && theme !== 'dark') return;
+    for (const source of document.querySelectorAll<HTMLSourceElement>('picture > source[media]')) {
+      const media = originalMedia.get(source) ?? source.media;
+      originalMedia.set(source, media);
+      const resolved = pictureMediaForTheme(media, theme);
+      if (source.media !== resolved) source.media = resolved;
+    }
+  }
+
+  // Starlight resolves manual and system preferences into this attribute.
+  new MutationObserver(syncPictures).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme'],
+  });
+  document.addEventListener('astro:page-load', syncPictures);
+  syncPictures();
+</script>

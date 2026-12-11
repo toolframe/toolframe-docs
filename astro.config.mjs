@@ -19,7 +19,10 @@ export default defineConfig({
       social: [{ icon: 'github', label: 'Toolframe on GitHub', href: 'https://github.com/toolframe' }],
       sidebar: createSidebar(pages),
       customCss: ['./src/styles/site.css'],
-      components: { EditLink: './src/components/SourceLinks.astro' },
+      components: {
+        EditLink: './src/components/SourceLinks.astro',
+        MarkdownContent: './src/components/MarkdownContent.astro',
+      },
       routeMiddleware: './src/starlightRouteData.ts',
       favicon: '/favicon.svg',
     }),
