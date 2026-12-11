@@ -129,7 +129,7 @@ the native launcher should configure its wheelhouse and runtime options instead.
 Core expands the literal `${TOOLFRAME_HOME}` marker in saved package locks to
 the application home selected by `--home`.
 
-Core removes `TOOLFRAME_CORE_*`, `TOOLFRAME_LOGGING_*`, `PYTHONPATH`, and
+Core 0.8.6 removes `TOOLFRAME_CORE_*`, `TOOLFRAME_LOGGING_*`, `PYTHONPATH`, and
 `PYTHONHOME` from package-build, preflight, authoring-worker, and runtime-worker
 environments. It also removes inherited telemetry configuration before applying
 any host-selected worker telemetry settings. Other environment values remain
@@ -360,9 +360,65 @@ Core supplies plugin IDs, generations, application identity, private secrets, an
 
 ### Values inherited by plugin workers
 
-Set provider credentials in the environment that starts the Toolframe host. Core copies that environment into workers after filtering Core-only and telemetry settings. When tracing is enabled, it injects the approved telemetry configuration. See [Launcher and Core](#launcher-and-core) for process setup and [SDK and telemetry](#sdk-and-telemetry) for shared tracing variables. Restart the host to apply changes to its inherited environment.
+Set provider credentials in the environment that starts the Toolframe host. Core 0.8.6 copies that environment into workers after filtering Core-only and telemetry settings. When tracing is enabled, it injects the approved telemetry configuration. See [Launcher and Core](#launcher-and-core) for process setup and [SDK and telemetry](#sdk-and-telemetry) for shared tracing variables. Restart the host to apply changes to its inherited environment.
 
 Core sends plugin configuration, application identity, state directories, endpoint information, and private secrets through runtime initialization. These values are available through the SDK context. They are not automatically exposed as environment variables.
+
+Candidate Core builds filter `TOOLFRAME_PLUGIN__*` from build and preflight environments. A runtime worker receives its resolved public settings in `context.config` and only its own [private AWS variables](#plugin-scoped-aws-identities) from that namespace.
+
+</section>
+
+<section>
+
+### Plugin-scoped public settings
+
+These overrides require matching candidate builds of Core, the SDK, and the plugin that owns the field. With published Core 0.8.6 and SDK 0.4.2, use the settings in each plugin's release guide. For example, S3 0.2.1 reads its bucket from TOML, and PostgreSQL 0.2.2 reads its connection limit from `TOOLFRAME_POSTGRES_CONNECTION_LIMIT`.
+
+Use `TOOLFRAME_PLUGIN__<ID>__<KEY>`. Take the registered `PluginDefinition.id`, uppercase it, and replace each hyphen with an underscore. Uppercase the TOML field name for `<KEY>`. For example, the `bucket` field of `object-store-s3` becomes `TOOLFRAME_PLUGIN__OBJECT_STORE_S3__BUCKET`.
+
+For environment overrides, Core considers only top-level public fields marked `"x-toolframe-env": true` in the plugin's configuration schema. The environment value takes precedence over the matching field in `[plugins.<id>.config]` in `toolframe.toml`. Core validates the result and passes it to the worker in `context.config`. The defaults below apply when both sources omit the field. An invalid override fails validation even when TOML contains a valid value.
+
+| Variable | Default when unset | TOML field and use |
+| --- | --- | --- |
+| `TOOLFRAME_PLUGIN__OBJECT_STORE_S3__BUCKET` | Required | `bucket` selects the existing S3 bucket. |
+| `TOOLFRAME_PLUGIN__OBJECT_STORE_S3__ENDPOINT_URL` | Boto3 endpoint resolution | `endpoint_url` selects an HTTP(S) origin. |
+| `TOOLFRAME_PLUGIN__OBJECT_STORE_S3__REGION` | `us-east-1` | `region` sets the S3 client's region. |
+| `TOOLFRAME_PLUGIN__OBJECT_STORE_S3__PREFIX` | `toolframe` | `prefix` is the key prefix above the application and plugin namespaces. |
+| `TOOLFRAME_PLUGIN__OBJECT_STORE_S3__ADDRESSING_STYLE` | `path` | `addressing_style` accepts `path`, `virtual`, or `auto`. |
+| `TOOLFRAME_PLUGIN__OBJECT_STORE_S3__MAX_OBJECT_BYTES` | `67108864` bytes | `max_object_bytes` sets the S3 object's size limit (1 byte to 64 MiB). |
+| `TOOLFRAME_PLUGIN__OBJECT_STORE_LOCAL__MAX_OBJECT_BYTES` | `67108864` bytes | `max_object_bytes` sets the local object's size limit (1 byte to 64 MiB). |
+| `TOOLFRAME_PLUGIN__BACKUP__DESTINATION` | Required | `destination` selects the operator-owned absolute directory for the backup catalog. |
+| `TOOLFRAME_PLUGIN__BACKUP__RETENTION_KEEP` | `10` | `retention_keep` is the number of verified archives to keep when applying retention (1–1,000). |
+| `TOOLFRAME_PLUGIN__AUDIT__MAX_EVENTS` | `100000` | `max_events` bounds the retained audit events (1–1,000,000). |
+| `TOOLFRAME_PLUGIN__LLMS_TXT__INTRO` | Empty string | `intro` supplies the introduction to the public `llms.txt`. |
+| `TOOLFRAME_PLUGIN__FASTMCP__SESSION_IDLE_TIMEOUT` | FastMCP's timeout setting, then `1800` seconds | `session_idle_timeout` accepts a positive, finite number of seconds. |
+| `TOOLFRAME_PLUGIN__AUTH__IDENTITY_PROVIDER` | `oidc-auth` | `identity_provider` names the plugin trusted to supply federated identities. |
+| `TOOLFRAME_PLUGIN__AUTH__SESSION_IDLE_SECONDS` | `86400` | `session_idle_seconds` limits session inactivity. |
+| `TOOLFRAME_PLUGIN__AUTH__SESSION_MAX_SECONDS` | `604800` | `session_max_seconds` limits total session lifetime. |
+| `TOOLFRAME_PLUGIN__OIDC_AUTH__PUBLIC_URL` | Required | `public_url` is the application's HTTPS origin or HTTP loopback origin. |
+| `TOOLFRAME_PLUGIN__OIDC_AUTH__DYNAMIC_REGISTRATION` | `false` | `dynamic_registration` enables dynamic OAuth client registration when true. |
+| `TOOLFRAME_PLUGIN__OIDC_AUTH__MAX_CLIENTS` | `1000` | `max_clients` caps the number of clients allowed when registering one. |
+| `TOOLFRAME_PLUGIN__OIDC_AUTH__PENDING_CLIENT_SECONDS` | `3600` | `pending_client_seconds` sets the lifetime of a pending registration. |
+| `TOOLFRAME_PLUGIN__OIDC_AUTH__ACCESS_TOKEN_SECONDS` | `300` | `access_token_seconds` sets the access-token lifetime. |
+| `TOOLFRAME_PLUGIN__OIDC_AUTH__GRANT_SECONDS` | `2592000` | `grant_seconds` sets the delegated grant lifetime. |
+| `TOOLFRAME_PLUGIN__OIDC_AUTH__SCOPES` | Required | `scopes` lists the business scopes available for delegation. |
+| `TOOLFRAME_PLUGIN__OIDC_AUTH__RESOURCES` | `["<public_url>/mcp"]` | `resources` lists the allowed resource URLs. |
+| `TOOLFRAME_PLUGIN__SQL_POSTGRES__CONNECTION_LIMIT` | `16` | `connection_limit` bounds provider connection capacity (1–128). See the [PostgreSQL upgrade instructions](../../plugins/sql-postgres/#upgrade-the-connection-limit). |
+
+Supply strings as literal text. Use JSON spelling for integers, finite numbers, and booleans (for example, `600`, `0.5`, or `false`). For the two OIDC list fields, quote a complete JSON array of strings in the shell.
+
+```sh
+export TOOLFRAME_PLUGIN__OIDC_AUTH__SCOPES='["entry-register.read"]'
+export TOOLFRAME_PLUGIN__OIDC_AUTH__RESOURCES='["https://equipment.example.com/mcp"]'
+```
+
+Each array replaces the entire TOML list. Comma-separated text and arrays containing non-string values fail validation. Both OIDC lists require at least one item and unique entries. Keep nested provider objects, static client records, and federated identity policies in TOML.
+
+Other inputs keep the names their own readers expect.
+
+- FastMCP, Streamlit, OpenTelemetry, and Boto3 read their native `FASTMCP_*`, `STREAMLIT_*`, `OTEL_*`, and `AWS_*` settings. The operating system and HTTP clients use settings such as `PATH` and `HTTPS_PROXY`.
+- Test fixtures read their own variables, such as `TOOLFRAME_TEST_S3_ENDPOINT` and `TOOLFRAME_AUDIT_CORE_TESTS`.
+- The PostgreSQL runtime loads the application ID, DSN, and store map from the private setup document. Its operator tools read their existing setup and backup variables. See [PostgreSQL runtime credentials](#postgresql-runtime-credentials).
 
 </section>
 
@@ -377,7 +433,7 @@ Core sends plugin configuration, application identity, state directories, endpoi
 | `TOOLFRAME_POSTGRES_APPLICATION_ID` | Required | Identifies the application whose scoped roles are used. Supply the application ID passed to setup. |
 | `TOOLFRAME_POSTGRES_DSN` | Required | Supplies the application-scoped manager connection string produced by setup. Include `dbname` and the generated manager user. |
 | `TOOLFRAME_POSTGRES_STORES` | Required | Supplies a JSON object mapping plugin owner IDs to their generated controller `user` and `password`. Each bound SQL consumer needs a provisioned entry. |
-| `TOOLFRAME_POSTGRES_CONNECTION_LIMIT` | `16` | Bounds provider connection capacity. Accepts an integer from `1` to `128`. |
+| `TOOLFRAME_POSTGRES_CONNECTION_LIMIT` | `16` | The published provider 0.2.2 uses this integer (1–128). Replace it with `TOOLFRAME_PLUGIN__SQL_POSTGRES__CONNECTION_LIMIT` when upgrading to the candidate settings contract. |
 | `TOOLFRAME_POSTGRES_PG_DUMP` | `pg_dump` | Selects the executable used for pre-migration database backups. Its major version must match the server. |
 | `TOOLFRAME_POSTGRES_PG_RESTORE` | `pg_restore` | Selects the restore executable. The operator restore command reads this setting directly. Its major version must match the backup and target server. |
 
@@ -457,9 +513,26 @@ The dashboard sets these options programmatically during activation. The effecti
 
 <section>
 
+### Plugin-scoped AWS identities
+
+The candidate SDK lets Boto3 plugins select an identity from four private environment variables under their registered ID. The table uses the S3 provider's ID. Choose a named profile or a direct key pair, with a session token for temporary credentials. The SDK reads these values from the worker environment. They stay out of `toolframe.toml`, `context.config`, and settings diagnostics. Keep them out of application logs. See the [two-plugin example](../../plugins/object-store-s3/#give-two-boto3-plugins-different-identities).
+
+| Variable | Default when unset | Who uses it and why |
+| --- | --- | --- |
+| `TOOLFRAME_PLUGIN__OBJECT_STORE_S3__AWS_PROFILE` | No dedicated profile | Selects a named AWS profile available to the S3 worker. |
+| `TOOLFRAME_PLUGIN__OBJECT_STORE_S3__AWS_ACCESS_KEY_ID` | No direct key pair | Identifies the access key. Requires the matching secret key. |
+| `TOOLFRAME_PLUGIN__OBJECT_STORE_S3__AWS_SECRET_ACCESS_KEY` | Required with a direct access key | Authenticates the direct key pair. |
+| `TOOLFRAME_PLUGIN__OBJECT_STORE_S3__AWS_SESSION_TOKEN` | No session token | Accompanies the direct key pair when the credentials include a token. |
+
+An empty identity field, an unusable profile, a partial pair, a token alone, or a profile mixed with direct credentials fails explicitly. The worker uses Boto3's native credential chain, including an IAM role, only when all four private inputs are absent.
+
+</section>
+
+<section>
+
 ### S3 credentials and profiles
 
-[S3 object storage](../../plugins/object-store-s3/) creates a Boto3 client without explicit credentials. Boto3 selects credentials from its [credential provider chain](https://docs.aws.amazon.com/boto3/latest/guide/credentials.html). Supply these values to the host so its S3 worker inherits them. A later provider is tried when an earlier source is absent. Incomplete credentials can fail resolution. SDK defaults below apply when neither the environment nor the selected profile supplies a value.
+The [S3 provider](../../plugins/object-store-s3/) at version 0.2.1 uses Boto3's native credential chain. A provider with plugin-scoped settings also uses this chain when no dedicated identity is set. Supply shared AWS environment settings to the host before startup. Boto3 tries later sources when earlier credentials are absent. An incomplete identity can fail resolution. See the [Boto3 credential guide](https://docs.aws.amazon.com/boto3/latest/guide/credentials.html).
 
 | Variable | Default when unset | Who uses it and why |
 | --- | --- | --- |
@@ -507,7 +580,7 @@ The web-identity variables configure the web-identity provider. General assume-r
 
 ### S3 region, endpoint, and TLS
 
-The provider passes `region_name` explicitly. Set the region in `[plugins.object-store-s3.config]`. When `endpoint_url` is absent, endpoint resolution remains with Boto3.
+The provider passes the effective plugin `region` as `region_name`. Set it in `[plugins.object-store-s3.config]` or, after upgrading, through [plugin-scoped public settings](#plugin-scoped-public-settings). When `endpoint_url` is absent, Boto3 resolves the endpoint.
 
 | Variable | Default when unset | Who uses it and why |
 | --- | --- | --- |
@@ -560,7 +633,7 @@ Core supplies OIDC's private `flow-key` through runtime initialization. The Tiny
 
 ### Backup operator configuration
 
-[Backup](../../plugins/backup/) defines no backup-specific environment variables. Its catalog uses plugin configuration `destination` and `retention_keep`. The standalone restore command selects its tooling through `--uv-path`, `--wheelhouse`, and `--offline`, whose defaults are `uv`, no supplied wheelhouse, and online resolution.
+The [Backup](../../plugins/backup/) 0.2.2 catalog reads `destination` and `retention_keep` from plugin configuration. Candidate builds also support [plugin-scoped public settings](#plugin-scoped-public-settings). The standalone restore command selects its tooling through `--uv-path`, `--wheelhouse`, and `--offline`, whose defaults are `uv`, no supplied wheelhouse, and online resolution.
 
 See [Launcher and Core](#launcher-and-core) for executable lookup and the operator environment. Backup resolves its selected uv executable through the operator's search path.
 
@@ -574,7 +647,7 @@ Create, verify, and restore use their explicit CLI paths. Restore runs `uv --no-
 
 ### Plugins configured without their own environment variables
 
-These plugins define no additional installed-runtime environment names. Their workers still receive the shared SDK runtime and any inherited third-party configuration used by their dependencies.
+In the releases covered by this site's source pins, these plugins use the configuration below. Their workers also receive the shared SDK runtime and inherited third-party configuration. See [plugin-scoped public settings](#plugin-scoped-public-settings) for the fields that candidate builds can override.
 
 - [SQLite](../../plugins/sql-sqlite/) uses Core-allocated state directories, service bindings, and each consumer's declared schema.
 - [Local object storage](../../plugins/object-store-local/) uses its allocated state directory and plugin config `max_object_bytes`.

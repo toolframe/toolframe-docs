@@ -41,6 +41,31 @@ The word counter runs without a database or presentation plugin. Add a SQL
 provider to save results. To let people or agents call the service, add a
 presentation or API contract with explicit permissions.
 
+## Declare a deployment setting
+
+In candidate builds with plugin-scoped settings, mark each public field that
+operators can override in the environment. For example, the local object store
+declares this property in `PluginDefinition.config_schema["properties"]`.
+
+```json
+{
+  "max_object_bytes": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 67108864,
+    "x-toolframe-env": true
+  }
+}
+```
+
+Suppose `[plugins.object-store-local.config]` in `toolframe.toml` sets
+`max_object_bytes = 1048576`. Start a compatible host with
+`TOOLFRAME_PLUGIN__OBJECT_STORE_LOCAL__MAX_OBJECT_BYTES=65536` and the worker
+receives the integer `65536` in `context.config["max_object_bytes"]`.
+Remove the override and restart to use the saved TOML value.
+For the supported field types, names, and release requirements, see
+[plugin-scoped public settings](../reference/environment/#plugin-scoped-public-settings).
+
 ## Start with a working plugin
 
 <CardGrid>
