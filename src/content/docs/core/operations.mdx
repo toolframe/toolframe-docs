@@ -1,0 +1,83 @@
+---
+title: Operate an application
+description: Select an application home, check readiness, inspect plugin problems, and preview lifecycle changes before applying them.
+---
+
+Continue from the [quick start](../quick-start/). Run commands from the parent directory of `my-app`. Keep `toolframe --home ./my-app serve` running in another terminal for status and management commands.
+
+## Select the application home
+
+```sh
+toolframe --home ./my-app status --check --explain
+```
+
+`--home` selects the directory containing `toolframe.toml`. It defaults to the current directory, so an explicit path helps when you operate more than one application. Put this global option before the subcommand.
+
+| Home content | Purpose |
+| --- | --- |
+| `toolframe.toml` | Requested plugins, configuration, bindings, and listen address |
+| `toolframe.lock` | Selected package artifacts and environments |
+| `data/core.sqlite` | Core's local control state and operation journal |
+| `data/plugins/` | Business databases managed by the SQLite provider |
+| `.toolframe/` | Package artifacts, environments, endpoint information, and local credentials |
+
+For the local SQLite setup, stop Core cleanly before copying the whole home as a backup. Keep `.toolframe/` private because it contains management credentials. Copying only `toolframe.toml` copies the requested composition, not your business records.
+
+To reopen a running application, run `toolframe --home ./my-app open` and visit the printed URL. To stop the application, press **Ctrl+C** in its serving terminal and wait for `Stopped.` Restart it with `serve` against the same home.
+
+## Diagnose an application
+
+Read the application report.
+
+```sh
+toolframe --home ./my-app status --check --explain
+```
+
+A ready application prints `Application: ready`. The command exits with code `0` when ready and `3` for an application that is not ready. Diagnoses name the affected plugin, explain the problem, and give a next step.
+
+Inspect the plugin's status and logs if its page is missing or its calls fail.
+
+```sh
+toolframe --home ./my-app plugin status entry-register --check
+toolframe --home ./my-app plugin logs entry-register
+```
+
+The status report includes the requested configuration, selected candidate, active generation, worker state, and health observations. `--check` succeeds when that plugin is active with fresh health. Logs show the retained worker output. Check the serving terminal for startup errors too.
+
+In the Dashboard, open **Plugin management**. Its table shows **Enabled**, **State**, **Healthy**, **Active**, and **Candidate**. Select **Refresh status** after a change. An enabled plugin can still be unhealthy or blocked by a missing dependency. Follow its displayed diagnosis.
+
+If the CLI cannot connect, confirm that `serve` is still running against the same home. If the browser still uses an old address after a port-`0` restart, run `open` again. If startup reports an invalid configuration, preserve the application's state, correct `toolframe.toml`, and retry.
+
+## Reload a plugin with a preview
+
+Use a lifecycle preview when you want to reload Entry Register or change its availability. The preview shows which plugins the operation affects before workers change.
+
+```sh
+toolframe --home ./my-app plan --action reload --id entry-register
+```
+
+Read the returned operation result and copy `result.plan_id`. The top-level `id` identifies the operation itself. Apply that exact preview.
+
+```sh
+toolframe --home ./my-app plugin reload entry-register --plan-id PLAN_ID
+```
+
+Replace `PLAN_ID` with the returned value. If configuration or candidate state has changed, create a new preview. After the operation succeeds, rerun `status --check --explain` and refresh Entry Register to confirm that its page and saved rows are available.
+
+In **Plugin management**, select the **Plugin**, select `reload` under **Operation**, and choose **Preview operation**. Review the affected plugins, then select **Apply reload** in the operation result. This follows the same preview-and-apply flow as the CLI.
+
+## Choose a lifecycle action
+
+| Action | Use it when | Effect |
+| --- | --- | --- |
+| `validate` | Checking a plugin package or configuration | Prepares and validates a candidate. `--runtime` also checks a temporary runtime |
+| `update` | Selecting a newer package | Prepares an updated candidate. Follow with a reviewed reload to activate it |
+| `reload` | Replacing the active worker | Activates the selected candidate and replaces the affected running workers |
+| `disable` | Keeping a plugin installed but unavailable | Sets `enabled = false` and withdraws its pages and tools |
+| `enable` | Restoring a disabled or stopped plugin | Enables it and clears its stopped override |
+| `stop` | Stopping a plugin while keeping its enabled configuration | Records a stopped override and withdraws it from the running application |
+| `remove` | Removing a plugin from the composition | Removes its configuration entry. Back up business data separately |
+
+For `enable`, `disable`, `stop`, and `remove`, use `plan --action ACTION --id PLUGIN_ID`, review the result, then `plugin ACTION PLUGIN_ID --plan-id PLAN_ID`. Changes can affect plugins that depend on the target. For example, stopping SQLite can make Entry Register unavailable even while its own configuration remains enabled.
+
+Normal replacement lets admitted calls drain before disposing of workers. Use `stop --force` only when you intend to interrupt active calls. For schema changes, use the explicit migration workflow described by the [storage provider](../../plugins/sql-sqlite/). A reload leaves existing data on its current schema.

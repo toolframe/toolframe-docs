@@ -1,0 +1,40 @@
+---
+title: Toolframe Core
+description: Understand how Core runs a persistent application, isolated plugin workers, and shared services.
+---
+
+Toolframe Core runs an application assembled from plugins. Entry Register combines a form for adding entries, a business service that validates them, and a SQLite provider that keeps them after a restart.
+
+You start one Core process for an application directory. Core reads its configuration, prepares plugin environments, starts workers, and exposes the application's entrances through one HTTP address.
+
+## Quick start
+
+[Run Entry Register](./quick-start/) to add your first entry and confirm that it survives a restart. You need a terminal, uv, and a browser on macOS or Linux.
+
+Already running an application? [Manage its home, diagnose problems, and change plugin state](./operations/).
+
+## What runs where
+
+| Part | Responsibility | Entry Register example |
+| --- | --- | --- |
+| Core | Owns application configuration, plugin selection, worker lifecycle, and routing | Starts and supervises the application |
+| Plugin worker | Runs plugin code in a separate process with a prepared Python environment | Runs the `entry-register` business service |
+| Service | Offers named operations that other plugins call through the SDK | `entry-register.entries` provides `create_entry` and `list_entries` |
+| Provider plugin | Supplies a capability used by other plugins | `sql-sqlite` supplies `toolframe.sql` |
+| Presentation plugin | Presents pages or tools to a person or client | `streamlit-dashboard` displays the Entry Register page |
+
+Core exposes each service as a named interface and routes calls to its owning worker. When you select **Add entry**, the page calls the business service, which validates the label and value and writes through the SQL service.
+
+Core runs plugin workers in separate processes with prepared Python environments. Plugins can use their own dependencies, and Core can reload or stop their workers. Workers use the filesystem and network permissions granted by their deployment. Use deployment controls to restrict that access.
+
+## What persists
+
+The application home contains `toolframe.toml`, the selected package lock, Core's journal, and plugin data. Restarting Core with the same home reconnects the application to that state. Creating a new home creates a separate application.
+
+With Entry Register's SQLite provider, business records live under `data/plugins/entry-register/data.sqlite`. Core's own journal is `data/core.sqlite`. Keep the whole application home when moving or backing up this local application.
+
+## Choose your next task
+
+- [Use the example application](../plugins/entry-register/) to learn its page and service behavior.
+- [Explore plugins](../plugins/) to choose storage, presentation, and access capabilities.
+- [Build a plugin with the SDK](../sdk/) when you need your own business rules or pages.

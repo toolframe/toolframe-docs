@@ -1,0 +1,80 @@
+---
+title: Run your first application
+description: Install Toolframe, add an Entry Register record, and confirm that it survives a restart.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import { Image } from 'astro:assets';
+import entryRegister from '../../../assets/entry-register.png';
+
+Create a purchase register with one **Coffee beans** entry worth **12.50**.
+
+## Before you begin
+
+Use macOS 12 or later, or Linux with glibc 2.28 or later, on ARM64 or x86-64. Have a terminal, a browser, and [uv](https://docs.astral.sh/uv/) available (`uv --version`). Allow internet access for downloads. The launcher prepares Python 3.14.7 and Core automatically.
+
+<Steps>
+
+1. **Install Toolframe.**
+
+   ```sh
+   uv tool install 'toolframe==0.8.6'
+   toolframe --version
+   ```
+
+   The version command prints `toolframe 0.8.6`. If your shell cannot find `toolframe`, run `uv tool update-shell`, open a new terminal, and try again.
+
+2. **Create and start the application.**
+
+   Run these commands in the directory where you want to keep the application.
+
+   ```sh
+   toolframe --home ./my-app init --template entry-register --port 0
+   toolframe --home ./my-app serve
+   ```
+
+   Initialization creates `my-app/toolframe.toml` and selects the template's plugins, including SQLite storage and the Streamlit Dashboard. Keep `serve` running. It prints the application's address while its plugins start.
+
+   Port `0` chooses an available port. The template listens on `127.0.0.1`, keeping this example on your machine.
+
+3. **Open Entry Register.**
+
+   Open a second terminal in the same parent directory. Check that the application is ready.
+
+   ```sh
+   toolframe --home ./my-app status --check --explain
+   ```
+
+   Wait for `Application: ready`. Rerun the command if startup is still in progress. Then get the session URL.
+
+   ```sh
+   toolframe --home ./my-app open
+   ```
+
+   Copy the printed session URL into your browser. It grants operator access, so keep it private. Select **Entry Register** in the sidebar if another page is open.
+
+4. **Add your first entry.**
+
+   Under **Create entry**, enter `Coffee beans` in **Label** and `12.50` in **Value**, then select **Add entry**.
+
+   The table shows your row, **Entries: 1**, and **Displayed total: 12.50**. **Refresh entries** reads the latest rows. To edit one, choose it under **Edit entry**, change its label or value, and select **Save changes**.
+
+</Steps>
+
+<Image src={entryRegister} alt="Entry Register showing one Coffee beans row valued at 12.5, an Entries count of 1, a Displayed total of 12.50, and the Create entry form." />
+
+## Restart and keep your data
+
+In the serving terminal, press **Ctrl+C** once and wait for `Stopped.` Start the application again.
+
+```sh
+toolframe --home ./my-app serve
+```
+
+In the second terminal, check readiness and run `open` again. Port `0` can choose a different address on each start. At the new URL, **Coffee beans** still has value **12.50**. SQLite keeps the record in the application home after workers stop.
+
+<Aside type="note" title="Keep the example local">
+  This template enables public business access. Configure [access policies](../../plugins/auth/) before making it available to other people.
+</Aside>
+
+Stop with **Ctrl+C** when finished. Keep `my-app` to continue later. For problems or lifecycle changes, see [application operations](../operations/).
