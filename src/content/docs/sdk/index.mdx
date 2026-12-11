@@ -43,9 +43,10 @@ presentation or API contract with explicit permissions.
 
 ## Declare a deployment setting
 
-In candidate builds with plugin-scoped settings, mark each public field that
-operators can override in the environment. For example, the local object store
-declares this property in `PluginDefinition.config_schema["properties"]`.
+Core 0.9.0 resolves plugin-scoped settings and uses SDK 0.4.3 for its workers.
+Mark each top-level public field that operators can override in the environment.
+For example, `object-store-local` 0.2.2 declares this property in
+`PluginDefinition.config_schema["properties"]`.
 
 ```json
 {
@@ -66,7 +67,7 @@ in `my-app/toolframe.toml`.
 max_object_bytes = 1048576
 ```
 
-Start the compatible host with a 64 KiB limit for this deployment.
+Start Core with a 64 KiB limit for this deployment.
 
 ```sh
 TOOLFRAME_PLUGIN__OBJECT_STORE_LOCAL__MAX_OBJECT_BYTES=65536 toolframe --home ./my-app serve
@@ -77,8 +78,9 @@ Restart without the override to restore the saved limit of `1048576`.
 For the supported field types, names, and release requirements, see
 [plugin-scoped public settings](../reference/environment/#plugin-scoped-public-settings).
 
-In candidate builds, the SDK reads each Boto3 plugin's dedicated AWS settings
-from its worker environment. `toolframe_sdk.aws.PluginAwsIdentityError`
+Starting with SDK 0.4.3, `toolframe_sdk.aws.session_for_plugin` reads the
+plugin's dedicated AWS settings from its worker environment.
+`toolframe_sdk.aws.PluginAwsIdentityError`
 identifies invalid private settings by variable name. Its message is safe to show
 to operators. Handle other AWS and operating-system exceptions with a
 plugin-defined message because their text can contain private values. See the

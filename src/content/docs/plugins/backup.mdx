@@ -61,7 +61,7 @@ destination = "/absolute/path/to/backups"
 retention_keep = 10
 ```
 
-To set the catalog directory or retention count per deployment with candidate builds, see [plugin-scoped public settings](../../reference/environment/#plugin-scoped-public-settings).
+Starting with Backup 0.2.3 on Core 0.9.0, you can set the catalog directory or retention count per deployment through [plugin-scoped public settings](../../reference/environment/#plugin-scoped-public-settings).
 
 After restarting, open **Backup** in [Streamlit Dashboard](../streamlit-dashboard/). Readers with `backup.read` can browse the application-specific catalog. Operators with `system.plugins.manage` can select **Verify selected backup** to recheck an archive.
 

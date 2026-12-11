@@ -23,7 +23,7 @@ toolframe --home ./my-app status --check --explain
 
 For the local SQLite setup, stop Core cleanly before copying the whole home as a backup. Keep `.toolframe/` private because it contains management credentials. Copying only `toolframe.toml` copies the requested composition, not your business records.
 
-To reopen a running application, run `toolframe --home ./my-app open` and visit the printed URL. To stop the application, press **Ctrl+C** in its serving terminal and wait for `Stopped.` Restart `serve` against the same home to pick up a changed environment, including [plugin-scoped public settings](../../reference/environment/#plugin-scoped-public-settings) on candidate builds.
+To reopen a running application, run `toolframe --home ./my-app open` and visit the printed URL. To stop the application, press **Ctrl+C** in its serving terminal and wait for `Stopped.` Restart `serve` against the same home after changing the host environment. Starting in version 0.9.0, Core reads [plugin-scoped public settings](../../reference/environment/#plugin-scoped-public-settings) from that environment.
 
 ## Diagnose an application
 

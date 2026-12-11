@@ -70,6 +70,6 @@ max_object_bytes = 10485760
 
 This example caps each upload at 10 MiB. The client supports chunked transfers of up to 256 KiB per chunk and verifies the checksum when reading complete objects.
 
-Candidate builds can set a different cap for each deployment with the [environment override for `max_object_bytes`](../../reference/environment/#plugin-scoped-public-settings).
+Starting with `object-store-local` 0.2.2 on Core 0.9.0, you can set a different cap for each deployment with the [environment override for `max_object_bytes`](../../reference/environment/#plugin-scoped-public-settings).
 
 Choose [S3 storage](../object-store-s3/) when object contents should live in a separate bucket. Rebinding selects a different backend. Copy existing objects before switching a populated application.
