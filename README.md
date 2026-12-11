@@ -40,7 +40,7 @@ Use relative links between guides, resolved from the published page's directory.
 
 ## Verify product behavior
 
-The [source pins](.gitmodules) identify the versions used to check examples. A normal site build reads the guides in this checkout. To inspect a package implementation while editing a guide, initialize its reference checkout.
+Use publicly accessible product sources for guides and examples. The [source pins](.gitmodules) identify the versions used to check examples. A normal site build reads the guides in this checkout. To inspect a package implementation while editing a guide, initialize its reference checkout.
 
 ```sh
 git submodule update --init -- sources/plugins/web

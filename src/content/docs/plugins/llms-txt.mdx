@@ -68,6 +68,8 @@ intro = "Equipment register guidance. Read the relevant guide before proposing a
 
 Apply the configuration, then fetch `/llms.txt` again. The introduction should appear before the document links. The default introduction is empty. An empty catalog produces an empty index unless you configure one.
 
+Starting with `llms-txt` 0.3.2 on Core 0.9.0, use the [environment override for `intro`](../../reference/environment/#plugin-scoped-public-settings) to set a deployment-specific introduction.
+
 <Aside type="caution" title="Publish public guidance">
   `/llms.txt` and `/llms/...` remain public, including when Dashboard or MCP access is protected. Package instructions suitable for any visitor. Keep credentials and private records in the application's protected services.
 </Aside>

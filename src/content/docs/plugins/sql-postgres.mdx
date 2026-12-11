@@ -12,7 +12,7 @@ Use PostgreSQL when your application needs SQL data in a database managed separa
 Install the operator command in an environment with Python 3.14 or later.
 
 ```sh
-uv tool install toolframe-sql-postgres
+uv tool install toolframe-sql-postgres==0.3.0
 ```
 
 Set `TOOLFRAME_POSTGRES_SETUP_DSN` in your operator environment to an administrator connection string. Provision a database and its plugin owners.
@@ -39,7 +39,7 @@ The commands below use `./my-app` as the application home. This setup applies to
 
 ```toml
 [plugins.sql-postgres]
-source = "pypi:toolframe-sql-postgres"
+source = "pypi:toolframe-sql-postgres==0.3.0"
 enabled = true
 
 [bindings]
@@ -64,6 +64,14 @@ toolframe --home ./my-app plugin status entry-register --check
 ```
 
 An initialized Entry Register can create and read rows through its normal dashboard. A `store_not_provisioned` error means setup has no credentials for that plugin owner. Add the owner using setup and restart with the updated environment file.
+
+## Upgrade the connection limit
+
+The scoped connection limit starts with PostgreSQL provider 0.3.0 on Core 0.9.0 with SDK 0.4.3. When upgrading from provider 0.2.2, replace `TOOLFRAME_POSTGRES_CONNECTION_LIMIT` with `TOOLFRAME_PLUGIN__SQL_POSTGRES__CONNECTION_LIMIT` in the host environment and in any private JSON file passed to `toolframe-postgres run --env-file`. Use a string value such as `"24"` in that file.
+
+Remove the old name before restarting. Both `toolframe-postgres run` and the provider report `postgres_config_invalid` if the old name is present, even alongside its replacement. The diagnostic names both variables and omits their values.
+
+Alternatively, set `connection_limit` in `[plugins.sql-postgres.config]`. Its range, default, and override are listed under [plugin-scoped public settings](../../reference/environment/#plugin-scoped-public-settings). Continue loading the generated private JSON for the application ID, DSN, and store credentials. Setup, backup, and restore use their existing operator variables. See the [PostgreSQL environment reference](../../reference/environment/#postgresql-runtime-credentials).
 
 ## Plan changes and recovery
 

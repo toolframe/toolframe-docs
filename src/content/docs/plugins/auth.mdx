@@ -67,4 +67,6 @@ session_idle_seconds = 3600
 session_max_seconds = 28800
 ```
 
+Starting with Auth 0.3.3 on Core 0.9.0, you can override both session limits and `identity_provider` through [plugin-scoped public settings](../../reference/environment/#plugin-scoped-public-settings).
+
 A password's own expiry can end access earlier. Preserve the application home, SQL data, and managed secret files when moving the application. Use the [operations guide](../../core/operations/) for that workflow.
