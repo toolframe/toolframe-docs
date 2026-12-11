@@ -1,0 +1,75 @@
+---
+title: Jobs
+description: Inspect durable jobs, interpret retries and interrupted attempts, and request cancellation from the dashboard.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Open **Jobs** in a Streamlit dashboard to inspect waiting tasks, running work, and retained outcomes.
+
+1. Select **running** in **Status** and leave **Source** empty to inspect running work across visible sources.
+2. Select **Refresh jobs**, then select a row under **Job details**.
+3. Read its handler, attempts, progress, checkpoint, result, and error details. The fields present depend on how far the job has progressed.
+4. To narrow the list, enter the producing plugin's exact ID in **Source**. **Rows** controls the returned page, from 1 to 100.
+
+A blank list means no retained jobs match those filters. Clear the filters or submit work through the business plugin that owns the job.
+
+## Enable the queue and its reader
+
+Jobs persists its queue through `toolframe.sql`. Start with an application that has [SQLite](../sql-sqlite/) or [PostgreSQL](../sql-postgres/) configured. Stop the host, then add these entries.
+
+```toml
+[plugins.jobs]
+source = "pypi:toolframe-jobs"
+enabled = true
+```
+
+Restart the host and check Jobs.
+
+```sh
+toolframe --home ./my-app plugin status jobs --check
+```
+
+The Jobs dashboard requires [Streamlit Dashboard](../streamlit-dashboard/) and the `jobs.read` scope. [FastMCP](../fastmcp/) exposes the read-only **List jobs** and **Get job** resources to authorized clients. Submit work through the producing plugin. The queue's enqueue and worker methods are internal service methods.
+
+Enabling Jobs provides persistence and inspection. A producing plugin must also run workers with handlers for its work.
+
+## Query the queue from an MCP client
+
+Call **List jobs** (`jobs__list_jobs`) with these arguments.
+
+```json
+{"limit": 10, "status": "failed"}
+```
+
+The response contains `jobs`, `count`, and `limit`. Add `"source": "your-plugin-id"` to restrict the query to that producer. Copy an `id` from a returned row into **Get job** (`jobs__get_job`).
+
+```json
+{"job_id": "REPLACE_WITH_RETURNED_ID"}
+```
+
+Use the actual hexadecimal job ID returned by the list. **Get job** returns the retained job details, including its outcome and any checkpoint saved by the worker.
+
+## Interpret a job's state
+
+| State | Meaning for the operator |
+| --- | --- |
+| `queued` | The job is waiting for an eligible worker. |
+| `running` | An attempt holds a lease. Check its progress and lease before diagnosing a stall. |
+| `retry_wait` | A safe retry is waiting for its next eligible time. |
+| `succeeded` | The worker recorded a successful result. |
+| `failed` | The attempt failed without another scheduled retry. |
+| `cancelled` | The job was cancelled before claim or acknowledged by its worker. |
+| `interrupted` | The outcome is uncertain or the attempt lost its lease without a safe retry. |
+
+An expired lease can continue to appear as `running` until the next claim for the same source reconciles it. Retrying requires the producer's explicit `safe` policy and a remaining retry budget. The default policy is `never`.
+
+## Request cancellation
+
+With `jobs.cancel`, open a queued, waiting, or running job and select **Request cancellation**. A queued or retry-waiting job can become `cancelled` immediately. For a running job, `cancel_requested` becomes true and the worker must acknowledge the request. Refresh to see its eventual state. It may finish before acknowledging cancellation.
+
+<Aside type="caution" title="Review uncertain effects before resubmitting">
+  Job delivery is at least once. A worker can repeat an external effect after a lost lease. For an interrupted job, inspect the business system before submitting replacement work. Plugin authors should use stable logical keys and idempotent handlers.
+</Aside>
+
+See [SDK authoring](../../sdk/authoring/) for the business plugin that owns the producer and worker lifecycle, and [Audit](../audit/) for separately published business events.

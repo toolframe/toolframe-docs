@@ -1,0 +1,64 @@
+---
+title: S3 object storage
+description: Configure a private S3 backend, supply credentials, and verify plugin-owned object transfers.
+---
+
+Use `object-store-s3` to keep uploaded and generated content in an S3 or compatible bucket. Business plugins use the same `toolframe.object_store` interface as [local object storage](../object-store-local/), so their upload and retrieval methods can keep the same logical keys.
+
+## Connect an existing bucket
+
+Create a private bucket and supply credentials through the AWS credential chain available to the Toolframe host. The provider constructs its client with Boto3. Supply credentials through the runtime environment or credential provider. Keep them outside serializable plugin configuration.
+
+Stop the application, then merge these entries into `toolframe.toml`. Replace the bucket and region.
+
+```toml
+[plugins.object-store-s3]
+source = "pypi:toolframe-object-store-s3"
+enabled = true
+
+[plugins.object-store-s3.config]
+bucket = "example-private-reports"
+region = "us-east-1"
+prefix = "toolframe"
+
+[bindings]
+"toolframe.object_store" = "object-store-s3"
+```
+
+Start the host with those credentials available and check the provider.
+
+```sh
+toolframe --home ./my-app plugin status object-store-s3 --check
+```
+
+During activation the provider checks access to the bucket. An `object_store_unavailable` error means the bucket check or a later S3 request failed. Inspect the bucket, endpoint, region, credentials, and access permissions.
+
+## Use a compatible endpoint
+
+For an S3-compatible service, add the service origin and its addressing mode.
+
+```toml
+[plugins.object-store-s3.config]
+bucket = "example-private-reports"
+endpoint_url = "https://objects.example.com"
+region = "us-east-1"
+prefix = "toolframe"
+addressing_style = "path"
+```
+
+Replace the existing config table with this one. The endpoint accepts HTTP or HTTPS and an optional trailing slash. Supply credentials separately. The endpoint rejects paths, query strings, fragments, and embedded credentials. Addressing styles are `path`, `virtual`, and `auto`. The default is `path`.
+
+## Verify an upload through the consumer
+
+Use the [save-and-read example](../object-store-local/#save-and-read-an-object) in a plugin that declares an `objects` requirement. With the S3 binding selected, the same call writes into the bucket and reads the content back through HTTP requests made by the provider.
+
+Expect metadata with the logical key and a SHA-256 `etag`, then identical bytes from `get()`. The physical key includes the configured prefix and the caller's application/plugin namespace. Ordinary pre-existing bucket files lack Toolframe metadata and cannot be adopted as Toolframe objects just by guessing a key.
+
+| Result | Action |
+| --- | --- |
+| `object_missing` | Check the logical key and the owning plugin that wrote it. |
+| `object_changed` | Read metadata again and retry from a consistent object version. |
+| `object_corrupt` | Inspect missing or invalid Toolframe checksum metadata. |
+| `object_store_unavailable` | Inspect S3 connectivity and access configuration. |
+
+The shared object contract caps each object at 64 MiB. Use `max_object_bytes` to lower that limit. Keep bucket recovery and retention policies alongside your application's recovery procedure. Changing a binding or prefix does not move existing objects.

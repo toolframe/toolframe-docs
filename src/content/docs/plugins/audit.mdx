@@ -1,0 +1,73 @@
+---
+title: Audit events
+description: Filter durable business events, inspect actor provenance, export a page, and preview retention.
+---
+
+Open **Audit** in the Streamlit dashboard to find recorded changes to a business record.
+
+1. Enter the producing plugin ID in **Source owner** and the record's identifiers in **Entity type** and **Entity ID**.
+2. Add an exact **Action** if you know it. Set **Since (UTC ISO 8601)** and **Until (UTC ISO 8601)** to bound the occurrence time.
+3. Apply the filters. Read the newest matching events, then use the page navigation to reach older ones.
+4. Select **Download displayed page (partial JSONL)** to save the events currently shown.
+
+For example, use `2026-01-01T00:00:00Z` through `2026-01-31T23:59:59Z` to inspect January events. Entity and action values come from the producing plugin. Filters match exact values.
+
+## Collect events from business plugins
+
+Audit keeps its event history through [SQL storage](../sql-sqlite/). Stop the host, then add the plugin to an application with a selected SQL provider.
+
+```toml
+[plugins.audit]
+source = "pypi:toolframe-audit"
+enabled = true
+
+[plugins.audit.config]
+max_events = 100000
+```
+
+Restart the host and check the plugin.
+
+```sh
+toolframe --home ./my-app plugin status audit --check
+```
+
+A producing plugin must declare and call the internal `audit.events` service to deliver events. Enable its audit integration as well. Audit records events explicitly delivered by producers. Each producer controls which actions it publishes.
+
+The dashboard requires [Streamlit Dashboard](../streamlit-dashboard/) and `audit.read`. The same scope protects the read-only **Read audit events** resource exposed by [FastMCP](../fastmcp/).
+
+## Query events with an MCP client
+
+Call **Read audit events** (`audit__list_events`) with a bounded request.
+
+```json
+{
+  "limit": 25,
+  "source_owner": "your-plugin-id",
+  "entity_type": "invoice",
+  "entity_id": "INV-1042"
+}
+```
+
+Replace these filter values with values used by your producer. The result contains `events`, `count`, `limit`, and `next_before`. To read the next older page, pass the returned non-null `next_before` as `before` and retain the same filters. A page can contain fewer rows than requested because responses also have a byte budget.
+
+The JSONL download exports one displayed page, up to 100 events. Use pagination to collect additional pages.
+
+## Read identity and time fields correctly
+
+| Field | What it tells you |
+| --- | --- |
+| `source_owner` | The admitted plugin that delivered the event. |
+| `source_generation` | The producer generation associated with delivery. |
+| `source_attested_actor` | The original actor identity asserted by the producer. |
+| `delivery_actor` | The actor from the host-admitted delivery context. |
+| `occurred_at` | The producer's event occurrence time, used by time filters. |
+| `received_at` | When the collector received the event. |
+| `sequence` | The collector's ordering and pagination cursor. |
+
+Actor provenance matters when a background worker delivers an event on behalf of an earlier user action. Treat the original actor as a source attestation and inspect the delivery actor separately.
+
+## Preview retention before deletion
+
+An operator with `system.plugins.manage` can use the dashboard's retention controls. Preview the cutoff and batch size first, review the matched count, then confirm the displayed deletion. The service requires the preview's `through_sequence` when applying retention, which bounds the operation to that reviewed history. Repeat bounded batches when more matches remain.
+
+`max_events` limits collection capacity. Choose retention with your application's record-keeping needs in mind. Deleting a retained audit event removes it from this collector's history. Use [Backup](../backup/) for recovery of supported local applications.

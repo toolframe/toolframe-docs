@@ -1,0 +1,72 @@
+---
+title: Local backup and recovery
+description: Create and verify a stopped application archive, restore into a new home, and manage explicit backup retention.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Continue with the `./my-app` application from the [quick start](../../core/quick-start/). Shut it down cleanly, then create a recovery archive.
+
+```sh
+uv tool install 'toolframe-backup[operator]'
+toolframe-backup create --home ./my-app --directory ./backups
+toolframe-backup list --directory ./backups
+```
+
+The operator extra installs Core support needed to inventory the stopped application. Run this workflow on Linux or macOS. Stop the host and its workers first. The `create` command holds Core's stopped-application lock while reading the source and publishing the archive.
+
+The backup directory must be outside the application home and have owner-only permissions (`0700`). The command creates it when needed. A successful create returns a summary with `id`, `application_id`, `file_count`, `total_bytes`, `archive_sha256`, and `verified: true`. The archive is named `backup-ID.zip` using that returned ID.
+
+## Verify, then restore into a new directory
+
+Replace `ID` below with the actual backup ID.
+
+```sh
+toolframe-backup verify ./backups/backup-ID.zip
+toolframe-backup restore ./backups/backup-ID.zip --destination ./my-app-recovered
+toolframe --home ./my-app-recovered serve
+```
+
+Verification checks archive structure and checksums without extracting it. Restore validates the archive, reconstructs recorded environments, and publishes a new application home. Use a new destination, and keep the original home available until you have checked the recovered application.
+
+Open the restored application in another terminal.
+
+```sh
+toolframe --home ./my-app-recovered open
+```
+
+Check a known record, such as the Coffee beans row from [Entry Register](../entry-register/) and its value at backup time, before directing users to the recovered home. Recovery of recorded environments requires `uv` and the necessary packages or local assets. Add `--wheelhouse ./wheels --offline` to restore from an available local wheelhouse without fetching packages.
+
+<Aside type="caution" title="Protect archives as application data">
+  Archives can contain application configuration and protected environment locks with credentials. Store the backup directory and any copies with restricted access.
+</Aside>
+
+## Know which state the archive captures
+
+This workflow uses Core's inventory for stopped local applications with SQLite stores and supported presentation and access providers. The inventory rejects applications retaining PostgreSQL or either object-store provider. Use the [PostgreSQL recovery procedure](../sql-postgres/) for its database and a separate recovery procedure for local or [S3 objects](../object-store-s3/).
+
+The archive retains the application's identity. Start the recovered home as the intended replacement after the original host is stopped.
+
+## Browse backups in the dashboard
+
+The Backup plugin provides a catalog for an already configured local backup directory. Stop the application, add the plugin, and replace the destination with an absolute path.
+
+```toml
+[plugins.backup]
+source = "pypi:toolframe-backup"
+enabled = true
+
+[plugins.backup.config]
+destination = "/absolute/path/to/backups"
+retention_keep = 10
+```
+
+After restarting, open **Backup** in [Streamlit Dashboard](../streamlit-dashboard/). Readers with `backup.read` can browse the application-specific catalog. Operators with `system.plugins.manage` can select **Verify selected backup** to recheck an archive.
+
+Remove excess archives with the retention controls.
+
+1. Select **Preview retention** and review the proposed deletion count and remaining backups.
+2. Confirm **I confirm deletion of the previewed backups.**
+3. Select **Delete previewed backups**.
+
+The default policy keeps the newest 10 verified backups. Deletion requires an explicit preview and confirmation. Catalog changes require a fresh preview. Unknown files and rejected archives are preserved. The running dashboard manages the catalog. Create archives with the stopped-application CLI operation above.

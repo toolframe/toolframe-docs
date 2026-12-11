@@ -1,0 +1,70 @@
+---
+title: SQLite storage
+description: Check how SQLite saves your Entry Register rows, confirm the provider binding, and plan schema changes.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Continue from the [quick start](../../core/quick-start/) with the existing `./my-app` application running and its `Coffee beans` entry saved with value `12.50`. The template selects SQLite for Entry Register's SQL storage.
+
+## Check the saved entry and its provider
+
+Run these commands in a second terminal.
+
+```sh
+toolframe --home ./my-app plugin status sql-sqlite --check
+toolframe --home ./my-app plugin status entry-register --check
+```
+
+A successful check confirms that the provider and its consumer are available. Open **Entry Register** in the dashboard you used during the quick start. The Coffee beans row is read from Entry Register's store through `sql-sqlite`.
+
+If you also connected an MCP client through [FastMCP](../fastmcp/), call **List entries** (`entry-register__list_entries`) with these arguments.
+
+```json
+{"limit": 1}
+```
+
+After the quick start, the newest row has `label: "Coffee beans"` and `value: 12.5`. The response also includes its ID, version, and timestamps. Later edits and additional entries change that result. Continue working with the same register in the [Entry Register guide](../entry-register/).
+
+The quick start's restart check demonstrates persistence. The record remains when you restart the same application home. Continue using `./my-app` for these checks.
+
+## Choose SQLite for local application data
+
+SQLite keeps plugin SQL data on the application host and needs no database server or database credentials. Each business plugin receives its own store. Entry Register, [Jobs](../jobs/), and [Audit](../audit/) can use the same provider while retaining separate tables and migration histories.
+
+Use [PostgreSQL](../sql-postgres/) when you need an externally managed SQL database. Store file contents through an [object store](../object-store-local/). Use SQL for the records that describe them.
+
+## Confirm the binding
+
+Inspect the `bindings` table in `my-app/toolframe.toml`.
+
+```toml
+[bindings]
+"toolframe.sql" = "sql-sqlite"
+```
+
+This service-wide binding selects SQLite for SQL consumers. An owner-specific binding such as `"entry-register/sql" = "sql-sqlite"` takes precedence over it. Check both when a consumer uses an unexpected provider.
+
+Preserve other bindings when editing this table. Make configuration changes with the host stopped, then restart it. Selecting another provider leaves existing rows in their original store. Plan data transfer before changing a populated store's binding.
+
+## Apply a schema change deliberately
+
+New stores receive the plugin's declared schema. Plan pending migrations before applying them to an existing store.
+
+```sh
+toolframe --home ./my-app migrate plan entry-register
+```
+
+Review the returned migration plan, then pass its actual identifier.
+
+```sh
+toolframe --home ./my-app migrate apply entry-register --plan-id PLAN_ID
+```
+
+SQLite creates a store backup before applying migrations to an existing schema. The plan must still match the store when it is applied. Create a new plan if the old one is stale.
+
+<Aside type="tip" title="Back up the application">
+  Use the [Backup guide](../backup/) for a stopped application archive. Keep the application directory and its data together when moving it to another host.
+</Aside>
+
+Plugin authors can use the scoped SQL client described in [SDK storage](../../sdk/storage/). Application users work through the plugin's page or service rather than opening its database file directly.

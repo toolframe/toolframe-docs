@@ -1,0 +1,50 @@
+---
+title: Entry Register
+description: Create and edit labeled numeric entries, read totals, and inspect saved rows through a read-only MCP tool.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Entry Register is a small application for recording a label and a numeric value. Use it to try a complete Toolframe workflow. Edit rows in the dashboard, save them in SQL, and inspect them from an MCP client.
+
+## Continue with your first entry
+
+Complete the [quick start](../../core/quick-start/) first. Keep using its `./my-app` application, where you have saved `Coffee beans` with value `12.50` and checked that the row survives a restart.
+
+If you stopped the host at the end of the quick start, run `toolframe --home ./my-app serve` to resume. Open **Entry Register** in the same dashboard. The template connects it to [SQLite](../sql-sqlite/), [Streamlit Dashboard](../streamlit-dashboard/), [FastMCP](../fastmcp/), and [llms.txt](../llms-txt/). Its access configuration is public for local use. Set up [Auth](../auth/) before sharing it with other users.
+
+## Add lunch and check the total
+
+1. Under **Create entry**, enter `Lunch` in **Label** and `12` in **Value**.
+2. Select **Add entry**.
+3. The table shows the newest row first. With Coffee beans and Lunch as your two rows, **Entries** is `2`, and **Displayed total** is `24.50`.
+
+Labels are trimmed, must contain text, and can have at most 80 characters. Values must be finite numbers. The table includes each row's `id`, `label`, `value`, `version`, `created_at`, and `updated_at`.
+
+The dashboard displays up to the newest 1,000 rows. **Displayed total** sums the displayed values. In a larger register, it covers that displayed subset.
+
+## Correct an entry
+
+Under **Edit entry**, choose the Coffee beans row, change its value to `14`, and select **Save changes**. In the two-row example, **Displayed total** becomes `26.00`. The row keeps its ID, its `version` increases, and `updated_at` changes.
+
+If another user has edited the same row since you opened it, the update reports a version conflict. Select **Refresh entries**, review the current value, and apply your correction again. This prevents an older form from silently overwriting a newer edit.
+
+<Aside type="note" title="Reader and editor access">
+  The page requires `entry-register.read`. Users without `entry-register.write` see the rows and totals with **Read-only access**, while create and edit forms remain hidden.
+</Aside>
+
+Rows persist in the plugin's SQL store across host restarts. Use the same `--home` when reopening the application. For local recovery, follow the [Backup guide](../backup/).
+
+## Read rows from an MCP client
+
+Connect an authorized MCP client through FastMCP and call **List entries** (`entry-register__list_entries`) with these arguments.
+
+```json
+{"limit": 10}
+```
+
+The read-only tool returns `entries`, `count`, `limit`, and `nextAction`. Each returned row has the same identity, value, version, and timestamps shown in the dashboard. The default limit is 50, and the maximum is 100.
+
+Use the dashboard for changes. The MCP resource exposes the read-only listing method. The returned `nextAction` says `Use the human dashboard for entry changes.`
+
+For a plugin built around a similar record workflow, see [SDK authoring](../../sdk/authoring/) and [storage](../../sdk/storage/) for service declarations, scoped SQL, and migrations.

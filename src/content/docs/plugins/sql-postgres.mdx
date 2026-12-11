@@ -1,0 +1,81 @@
+---
+title: PostgreSQL storage
+description: Provision isolated PostgreSQL plugin stores, load runtime credentials, and select PostgreSQL bindings.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Use PostgreSQL when your application needs SQL data in a database managed separately from its local files. The provider implements the same `toolframe.sql` service used by [SQLite](../sql-sqlite/), with application-specific roles and a separate schema for each owning plugin.
+
+## Provision a plugin store
+
+Install the operator command in an environment with Python 3.14 or later.
+
+```sh
+uv tool install toolframe-sql-postgres
+```
+
+Set `TOOLFRAME_POSTGRES_SETUP_DSN` in your operator environment to an administrator connection string. Provision a database and its plugin owners.
+
+```sh
+toolframe-postgres setup \
+  --application-id APPLICATION_ID \
+  --database ledger \
+  --owner entry-register \
+  --output ./private/postgres-runtime.json
+```
+
+Replace `APPLICATION_ID` with the existing `[application].id` from your application's `toolframe.toml`. Repeat `--owner` for every SQL consumer you will bind to PostgreSQL. For example, an application moving Auth as well as Entry Register needs `--owner auth --owner entry-register`.
+
+Setup creates the database and scoped roles, then writes a private JSON environment file with mode `0600`. Its JSON summary identifies the database and output file. Credentials stay in the file.
+
+<Aside type="caution" title="Keep runtime credentials private">
+  Preserve the output file's owner-only permissions. Load the JSON document with `toolframe-postgres run`. Keep administrator credentials in the setup environment.
+</Aside>
+
+## Select PostgreSQL for a consumer
+
+The commands below use `./my-app` as the application home. This setup applies to a new application or a new, empty plugin store. Stop the host, then register the provider in `my-app/toolframe.toml`.
+
+```toml
+[plugins.sql-postgres]
+source = "pypi:toolframe-sql-postgres"
+enabled = true
+
+[bindings]
+"entry-register/sql" = "sql-postgres"
+```
+
+Merge these entries into the existing tables. This binding sends Entry Register's SQL requests to PostgreSQL while other consumers can keep using SQLite. To select PostgreSQL for all SQL consumers, use `"toolframe.sql" = "sql-postgres"` and provision every affected owner.
+
+Changing a binding selects a store without copying rows from another provider. Plan a separate data transfer before switching an existing store, including the populated Entry Register from the quick start.
+
+Start the application with the generated runtime environment.
+
+```sh
+toolframe-postgres run --env-file ./private/postgres-runtime.json -- \
+  toolframe --home ./my-app serve
+```
+
+The launcher loads `TOOLFRAME_POSTGRES_APPLICATION_ID`, `TOOLFRAME_POSTGRES_DSN`, and `TOOLFRAME_POSTGRES_STORES`, and removes setup credentials from the child process. Check the consumer in another terminal.
+
+```sh
+toolframe --home ./my-app plugin status entry-register --check
+```
+
+An initialized Entry Register can create and read rows through its normal dashboard. A `store_not_provisioned` error means setup has no credentials for that plugin owner. Add the owner using setup and restart with the updated environment file.
+
+## Plan changes and recovery
+
+Use `toolframe --home ./my-app migrate plan entry-register` before applying a plugin schema change, then apply the returned plan with `migrate apply entry-register --plan-id PLAN_ID`. PostgreSQL migration backups require an available `pg_dump` matching the server's major version. Use `TOOLFRAME_POSTGRES_PG_DUMP` to select the executable.
+
+Restore a provider backup from that process into a new database.
+
+```sh
+toolframe-postgres restore \
+  --database ledger_recovered \
+  --backup ./store-backup.dump \
+  --output ./private/postgres-recovered.json
+```
+
+Supply the backup path from your migration result and keep the adjacent `.json` metadata file. Restore uses the administrator setup environment and a matching `pg_restore`, checks the restored schema inventory, and emits new runtime credentials. The [local Backup plugin](../backup/) covers local application recovery. PostgreSQL state needs its own recovery procedure.

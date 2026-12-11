@@ -1,0 +1,73 @@
+---
+title: Local object storage
+description: Bind filesystem object storage and save, retrieve, and list plugin-owned binary content.
+---
+
+Use local object storage for uploads, generated reports, or other byte content that should live with the application host. The `object-store-local` provider stores each object's metadata and content together and publishes completed uploads atomically.
+
+## Enable the provider
+
+Stop the application, then merge these entries into `toolframe.toml`.
+
+```toml
+[plugins.object-store-local]
+source = "pypi:toolframe-object-store-local"
+enabled = true
+
+[bindings]
+"toolframe.object_store" = "object-store-local"
+```
+
+Restart the host and check the provider.
+
+```sh
+toolframe --home ./my-app plugin status object-store-local --check
+```
+
+Core allocates the provider's local state directory. A consuming plugin declares a dependency on `toolframe.object_store`. Enabling the provider gives that consumer a backend. The consuming plugin supplies the upload interface and determines who can read the stored content.
+
+## Save and read an object
+
+For a plugin you maintain, declare the storage requirement in its definition.
+
+```python
+from toolframe_sdk import Requirement
+
+requires = {"objects": Requirement(service="toolframe.object_store", version=1)}
+```
+
+Place `requires` on your `PluginDefinition`. Use its context inside one of the plugin's admitted async service methods.
+
+```python
+from toolframe_sdk.object_store import ObjectStoreClient
+
+async def save_report(self):
+    objects = ObjectStoreClient(self.context, alias="objects")
+    metadata = await objects.put(
+        "reports/example.csv",
+        b"item,total\nCoffee beans,12.50\n",
+        content_type="text/csv",
+    )
+    contents = await objects.get("reports/example.csv")
+    listing = await objects.list(prefix="reports/", limit=10)
+    return {"metadata": metadata, "text": contents.decode(), "listing": listing}
+```
+
+The returned text is `item,total\nCoffee beans,12.50\n`. Metadata includes `key`, `size`, `content_type`, `etag`, and `modified_at`. The list response contains `objects` and `next_after`. Use a non-null `next_after` as the next request's `after` value.
+
+Keys belong to the calling application and plugin. Two plugins can use `reports/example.csv` independently. The provider maps logical keys to hashed object filenames. Use the storage client to retrieve content.
+
+## Keep records and files together
+
+Use [SQL storage](../sql-sqlite/) for record fields and an object key for each attached file. SQL and object operations are separate calls, so design the consuming plugin's retry and cleanup behavior around a failed upload or failed record write.
+
+Objects are limited to 64 MiB. Add this setting to lower the limit for this provider.
+
+```toml
+[plugins.object-store-local.config]
+max_object_bytes = 10485760
+```
+
+This example caps each upload at 10 MiB. The client supports chunked transfers of up to 256 KiB per chunk and verifies the checksum when reading complete objects.
+
+Choose [S3 storage](../object-store-s3/) when object contents should live in a separate bucket. Rebinding selects a different backend. Copy existing objects before switching a populated application.
