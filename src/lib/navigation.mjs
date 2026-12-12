@@ -53,7 +53,15 @@ export const sidebar = [
   },
   {
     label: 'Reference',
-    items: [{ slug: 'reference/environment', label: 'Environment variables' }],
+    items: [
+      {
+        label: 'Environment variables',
+        items: [
+          { slug: 'reference/environment', label: 'Launcher, Core, and SDK' },
+          { slug: 'reference/environment/plugins', label: 'Plugins and providers' },
+        ],
+      },
+    ],
   },
 ];
 

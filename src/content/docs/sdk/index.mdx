@@ -76,7 +76,7 @@ TOOLFRAME_PLUGIN__OBJECT_STORE_LOCAL__MAX_OBJECT_BYTES=65536 toolframe --home ./
 The worker receives the integer `65536` in `context.config["max_object_bytes"]`.
 Restart without the override to restore the saved limit of `1048576`.
 For the supported field types, names, and release requirements, see
-[plugin-scoped public settings](../reference/environment/#plugin-scoped-public-settings).
+[plugin-scoped public settings](../reference/environment/plugins/#plugin-scoped-public-settings).
 
 Starting with SDK 0.4.3, `toolframe_sdk.aws.session_for_plugin` reads the
 plugin's dedicated AWS settings from its worker environment.

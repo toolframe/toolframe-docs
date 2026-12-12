@@ -7,7 +7,7 @@ Use `object-store-s3` to keep uploaded and generated content in an S3 or compati
 
 ## Connect an existing bucket
 
-Use Core 0.9.0 or later with the S3 provider at 0.3.0 or later. The provider requires `toolframe-sdk[aws]>=0.4.3,<1` in its worker. Create a private bucket and give the worker access through a dedicated AWS identity or [Boto3's native credential chain](../../reference/environment/#s3-credentials-and-profiles), including an IAM role.
+Use Core 0.9.0 or later with the S3 provider at 0.3.0 or later. The provider requires `toolframe-sdk[aws]>=0.4.3,<1` in its worker. Create a private bucket and give the worker access through a dedicated AWS identity or [Boto3's native credential chain](../../reference/environment/plugins/#s3-credentials-and-profiles), including an IAM role.
 
 Stop the application, then merge these entries into `toolframe.toml`. Replace the bucket and region.
 
@@ -75,7 +75,7 @@ export TOOLFRAME_PLUGIN__OBJECT_STORE_S3__ENDPOINT_URL=https://objects.example.c
 ```
 
 The worker uses this bucket and endpoint together with the region and prefix from TOML or their defaults.
-Removing an override and restarting the host restores the TOML value if present. See [plugin-scoped public settings](../../reference/environment/#plugin-scoped-public-settings) for the six S3 fields and their defaults.
+Removing an override and restarting the host restores the TOML value if present. See [plugin-scoped public settings](../../reference/environment/plugins/#plugin-scoped-public-settings) for the six S3 fields and their defaults.
 
 ### Give two Boto3 plugins different identities
 
@@ -100,7 +100,7 @@ toolframe --home ./my-app serve
 
 The object store opens its S3 client with `media-reader`. The example exporter opens its own client with `billing-writer`. Each profile needs the permissions its plugin will exercise.
 For direct credentials, supply the access key ID and secret access key under that plugin's prefix, plus the session token when using temporary credentials. Leave the profile selector unset for that plugin.
-To use the host's native Boto3 chain, including a workload IAM role, omit all four [plugin-scoped AWS identity variables](../../reference/environment/#plugin-scoped-aws-identities) for that plugin.
+To use the host's native Boto3 chain, including a workload IAM role, omit all four [plugin-scoped AWS identity variables](../../reference/environment/plugins/#plugin-scoped-aws-identities) for that plugin.
 
 To verify the two signers locally on macOS or Linux, unpack the source distributions for Core 0.9.0, SDK 0.4.3, and S3 provider 0.3.0 into adjacent directories named `toolframe-core`, `toolframe-sdk`, and `toolframe-object-store-s3`. From the S3 directory, run the example with uv and Python 3.14.
 
