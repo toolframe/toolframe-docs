@@ -126,6 +126,20 @@ test('decodes rendered titles and descriptions and escapes index labels', async 
   assert.match(await readFile(resolve(directory, 'llms.txt'), 'utf8'), /Read "Core" & SDK\./);
 });
 
+test('indexes registered IDs and package names only on published plugin guides', async (t) => {
+  const directory = await fixture(t);
+  await page(directory, 'plugins/map', { title: 'Available plugins' });
+  await page(directory, 'plugins/entry-register', { title: 'Entry Register', description: 'Try the sample app.' });
+  await page(directory, 'plugins/web', { draft: true });
+  await page(directory, 'core/web');
+  await publishAgentDocuments({ directory, site });
+  const index = await readFile(resolve(directory, 'llms.txt'), 'utf8');
+  assert.ok(index.includes(`[Available plugins](${base}/plugins/map.md): A guide for readers.`));
+  assert.ok(index.includes(`[Entry Register](${base}/plugins/entry-register.md): Plugin ID \`entry-register\`, package \`toolframe-demo-entry-register\`. Try the sample app.`));
+  assert.equal(index.match(/Plugin ID /g)?.length, 1);
+  assert.doesNotMatch(index, /toolframe-web|toolframe-map/);
+});
+
 test('rejects broken advertised output before writing agent artifacts', async (t) => {
   const directory = await fixture(t);
   await page(directory, '');

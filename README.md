@@ -23,7 +23,7 @@ pnpm preview
 
 Fetch `/toolframe-docs/llms.txt` from the built site to find guides by topic. Each entry links to a Markdown file with the same examples and tables as the HTML guide. The homepage is available at `/toolframe-docs/index.md`. Every guide also advertises its Markdown URL in a `<link rel="alternate" type="text/markdown">` element.
 
-Use the [plugin directory](src/content/docs/plugins/map.mdx) to find a plugin by task, registered ID, or Python package name. Its Markdown table links each ID to the matching guide and each package to its GitHub repository.
+Search `llms.txt` for a registered plugin ID or Python package name to find its guide. To compare plugins by task, read the [plugin directory](src/content/docs/plugins/map.mdx). Its Markdown table links each ID to the matching guide and each package to its GitHub repository.
 
 With the production preview running, try the index, the directory, and the first-app tutorial.
 
