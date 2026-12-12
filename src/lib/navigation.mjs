@@ -33,6 +33,7 @@ export const sidebar = [
     label: 'Plugins',
     items: [
       { slug: 'plugins', label: 'Choose a plugin' },
+      { slug: 'plugins/map', label: 'Available plugins' },
       { slug: 'plugins/entry-register', label: 'Entry Register example' },
       pluginGroup('Interfaces', [
         ['web', 'Web'], ['streamlit-dashboard', 'Streamlit Dashboard'],

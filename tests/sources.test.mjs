@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sidebarSlugs } from '../src/lib/navigation.mjs';
+import { pluginMap } from '../src/lib/plugin-map.mjs';
 import { git, sourceDefinitions, sourceCache, hasCommit } from '../scripts/sources.mjs';
 import { updateSource } from '../scripts/update-source.mjs';
 
@@ -15,6 +16,20 @@ test('includes a guide in the sidebar for each pinned package', () => {
     const [, path] = line.split(' ');
     assert.ok(slugs.has(path.slice('sources/'.length)), `Missing sidebar guide for ${path}`);
   }
+});
+
+test('maps every pinned plugin ID to its package and public GitHub repository', () => {
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  const pins = sourceDefinitions(root).filter(({ key }) => key.startsWith('plugins/'));
+  assert.deepEqual([...pluginMap.keys()].sort(), pins.map(({ key }) => key.slice('plugins/'.length)).sort());
+  for (const { key, url } of pins) {
+    const id = key.slice('plugins/'.length);
+    const { packageName, repository, task } = pluginMap.get(id);
+    assert.equal(repository, url.replace(/\.git$/, ''), id);
+    assert.ok(task.trim(), `Missing task for ${id}`);
+    assert.ok(packageName.trim(), `Missing package for ${id}`);
+  }
+  assert.equal(pluginMap.get('entry-register').packageName, 'toolframe-demo-entry-register');
 });
 
 async function fixture(t) {
