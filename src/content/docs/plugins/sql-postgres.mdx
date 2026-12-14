@@ -71,7 +71,7 @@ The scoped connection limit starts with PostgreSQL provider 0.3.0 on Core 0.9.0 
 
 Remove the old name before restarting. Both `toolframe-postgres run` and the provider report `postgres_config_invalid` if the old name is present, even alongside its replacement. The diagnostic names both variables and omits their values.
 
-Alternatively, set `connection_limit` in `[plugins.sql-postgres.config]`. Its range, default, and override are listed under [plugin-scoped public settings](../../reference/environment/#plugin-scoped-public-settings). Continue loading the generated private JSON for the application ID, DSN, and store credentials. Setup, backup, and restore use their existing operator variables. See the [PostgreSQL environment reference](../../reference/environment/#postgresql-runtime-credentials).
+Alternatively, set `connection_limit` in `[plugins.sql-postgres.config]`. Its range, default, and override are listed under [plugin-scoped public settings](../../reference/environment/plugins/#plugin-scoped-public-settings). Continue loading the generated private JSON for the application ID, DSN, and store credentials. Setup, backup, and restore use their existing operator variables. See the [PostgreSQL environment reference](../../reference/environment/plugins/#postgresql-runtime-credentials).
 
 ## Plan changes and recovery
 

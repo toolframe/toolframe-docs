@@ -2,6 +2,7 @@ import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'parse5';
+import { pluginMap } from '../src/lib/plugin-map.mjs';
 import { SITE_BASE } from './site-path.mjs';
 import { agentBase, guideHrefResolver, guideMarkdownPath } from './agent-documents-paths.mjs';
 
@@ -89,7 +90,15 @@ export function renderGuideIndex(guides) {
     const entries = guides.filter((guide) => guide.group === group);
     if (!entries.length) continue;
     lines.push(`## ${group}`, '');
-    for (const guide of entries) lines.push(`- [${label(guide.title)}](${guide.markdownUrl})${guide.description ? `: ${guide.description.replace(/\s+/g, ' ').trim()}` : ''}`);
+    for (const guide of entries) {
+      const id = guide.slug?.match(/^plugins\/([^/]+)$/)?.[1];
+      const plugin = pluginMap.get(id);
+      const details = [
+        plugin && `Plugin ID \`${id}\`, package \`${plugin.packageName}\`.`,
+        guide.description?.replace(/\s+/g, ' ').trim(),
+      ].filter(Boolean).join(' ');
+      lines.push(`- [${label(guide.title)}](${guide.markdownUrl})${details ? `: ${details}` : ''}`);
+    }
     lines.push('');
   }
   return lines.join('\n');

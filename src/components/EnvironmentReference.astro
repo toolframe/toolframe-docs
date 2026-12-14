@@ -1,8 +1,16 @@
+---
+interface Props {
+  example?: string;
+}
+
+const { example = 'TOOLFRAME_LOGGING' } = Astro.props;
+---
+
 <toolframe-environment>
   <div class="lookup" data-pagefind-ignore hidden>
     <label>
       Filter by variable name
-      <input type="search" placeholder="e.g. TOOLFRAME_LOGGING" autocomplete="off" spellcheck="false" />
+      <input type="search" placeholder={`e.g. ${example}`} autocomplete="off" spellcheck="false" />
     </label>
     <output aria-live="polite"></output>
   </div>
@@ -19,9 +27,12 @@
       const status = lookup.querySelector('output')!;
       const rows = Array.from(this.querySelectorAll<HTMLTableRowElement>('tbody tr'), (row) => ({
         row,
-        name: row.cells[0]?.textContent?.toLowerCase() ?? '',
+        name: row.closest('[data-summary]') ? '' : row.cells[0]?.textContent?.toLowerCase() ?? '',
       }));
-      const groups = this.querySelectorAll<HTMLElement>('.tables section, .tables table');
+      // Keep headings and matching rows together while filtering.
+      const groups = this.querySelectorAll<HTMLElement>(
+        '.tables section, .tables section > :is(table, p, ul, .expressive-code)'
+      );
 
       function filter() {
         const query = input.value.trim().toLowerCase();
@@ -41,7 +52,7 @@
       input.addEventListener('input', filter, { signal });
       const revealTarget = () => {
         const target = this.querySelector<HTMLElement>(':target');
-        if (target?.closest('[hidden]')) {
+        if (target && input.value) {
           input.value = '';
           filter();
           target.scrollIntoView();
@@ -98,7 +109,8 @@
   }
   .tables :global(:is(th, td)) { overflow-wrap: anywhere; vertical-align: top; }
   .tables :global(th:first-child) { width: 34%; }
-  .tables :global(th:nth-child(2)) { width: 21%; }
+  .tables :global([data-summary] th:first-child) { width: 26%; }
+  .tables :global(th:nth-child(2):not(:last-child)) { width: 21%; }
   .tables :global([hidden]), .lookup[hidden] { display: none; }
 
   @container (max-width: 35rem) {
@@ -117,7 +129,7 @@
       border-bottom: 1px solid var(--sl-color-hairline);
     }
     .tables :global(td) { display: block; padding: 0; border: 0; }
-    .tables :global(td:nth-child(2)::before) {
+    .tables :global(td:nth-child(2):not(:last-child)::before) {
       content: 'Default when unset';
       margin-inline-end: 0.5em;
       color: var(--sl-color-gray-2);

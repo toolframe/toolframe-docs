@@ -23,10 +23,13 @@ pnpm preview
 
 Fetch `/toolframe-docs/llms.txt` from the built site to find guides by topic. Each entry links to a Markdown file with the same examples and tables as the HTML guide. The homepage is available at `/toolframe-docs/index.md`. Every guide also advertises its Markdown URL in a `<link rel="alternate" type="text/markdown">` element.
 
-With the production preview running, try the index and the first-app tutorial.
+Search `llms.txt` for a registered plugin ID or Python package name to find its guide. To compare plugins by task, read the [plugin directory](src/content/docs/plugins/map.mdx). Its Markdown table links each ID to the matching guide and each package to its GitHub repository.
+
+With the production preview running, try the index, the directory, and the first-app tutorial.
 
 ```sh
 curl -fsS http://localhost:4321/toolframe-docs/llms.txt
+curl -fsS http://localhost:4321/toolframe-docs/plugins/map.md
 curl -fsS http://localhost:4321/toolframe-docs/core/quick-start.md
 ```
 
@@ -37,6 +40,8 @@ Add a Markdown or MDX file under [src/content/docs](src/content/docs). Set its f
 Start with something the reader wants to accomplish. Show one example and what they should see when it works. Link to the existing guide when a task already has instructions. Use a Starlight `Steps` list for a sequence, `Tabs` for alternatives, or an `Aside` for a decision the reader needs to make at that point. The [first-app tutorial](src/content/docs/core/quick-start.mdx) and [plugin directory](src/content/docs/plugins/index.mdx) illustrate the two main page types.
 
 Use relative links between guides, resolved from the published page's directory. Keep screenshot assets under `src/assets/` and give each image alt text describing what readers should recognize.
+
+For a new public plugin, add its registered ID, distribution name, and a short task description to the [plugin map](src/lib/plugin-map.mjs). Check the ID and distribution name in the plugin's `pyproject.toml`. The directory tests compare its repository link with the [source pins](.gitmodules).
 
 ## Verify product behavior
 

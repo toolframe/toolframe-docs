@@ -1,0 +1,19 @@
+---
+import { getEntry, render } from 'astro:content';
+
+// Preserve bookmarks from the combined reference using the plugin guide's own headings.
+const guide = await getEntry('docs', 'reference/environment/plugins');
+if (!guide) throw new Error('Missing plugin environment reference.');
+const { headings } = await render(guide);
+const pluginHashes = headings.map(({ slug }) => '#' + slug);
+---
+
+<script is:inline define:vars={{ pluginHashes }}>
+  function openPluginSection() {
+    if (pluginHashes.includes(location.hash)) {
+      location.replace('./plugins/' + location.search + location.hash);
+    }
+  }
+  openPluginSection();
+  window.addEventListener('hashchange', openPluginSection);
+</script>
