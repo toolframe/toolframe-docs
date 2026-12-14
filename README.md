@@ -1,6 +1,6 @@
 # Toolframe Docs
 
-Toolframe Docs teaches you to run a Python application, build a plugin, and choose providers for interfaces, storage, and access. The guides are written in this repository and published as a static Astro Starlight site.
+Read [Toolframe Docs](https://toolframe.github.io/toolframe-docs/) to learn how to run a Python application, build a plugin, and choose providers for interfaces, storage, and access. The guides are written in this repository and published as a static Astro Starlight site.
 
 ## Preview the site
 
