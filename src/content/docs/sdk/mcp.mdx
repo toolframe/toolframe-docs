@@ -16,6 +16,12 @@ for MCP presentation contract 1. If you only need a tool, you can also
 and serve it through [FastMCP](../../plugins/fastmcp/). Enable only one
 provider for `/mcp`. Existing apps can [switch providers](../../plugins/mcp/#switch-from-fastmcp).
 
+When upgrading a handwritten `mcp.tool` from SDK 0.4.3 to 0.4.4, check its
+`data` fields before loading the plugin. Omit `result_format` for ordinary
+JSON results. The only accepted value is `"mcp"` for a structured MCP
+result. Pair each `ui_uri` with a [packaged view](#attach-an-interactive-view)
+in the same plugin and move `prefersBorder` from the tool to the view.
+
 ## Publish a file and a prompt
 
 Declare `reading-list.read` in the plugin's authorization scopes. Add these

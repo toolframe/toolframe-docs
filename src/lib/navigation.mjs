@@ -30,7 +30,7 @@ export const sidebar = [
       { slug: 'sdk/contracts', label: 'Services and permissions' },
       { slug: 'sdk/typed-services', label: 'Typed services' },
       { slug: 'sdk/storage', label: 'Store plugin data' },
-      { slug: 'sdk/mcp', label: 'MCP resources, prompts, and Apps' },
+      { slug: 'sdk/mcp', label: 'MCP resources and Apps' },
     ],
   },
   {
