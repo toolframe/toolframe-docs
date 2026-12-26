@@ -43,7 +43,10 @@ A connected client sees only the resources permitted by its identity. Its tool l
 
 ## Use a local CLI client
 
-The Toolframe 0.10.0 launcher opens a fresh client connection to the running application's `/mcp` endpoint. Keep Core listening on loopback or a wildcard address. Direct Python installations need `toolframe-core[mcp]==0.10.0` and use the `toolframe-core` executable.
+The Toolframe 0.10.0 launcher opens a fresh client connection to the running
+application's `/mcp` endpoint. Keep Core listening on loopback or a wildcard
+address. See [MCP client setup](../../core/operations/#read-mcp-resources-and-render-prompts)
+for Intel Macs and direct Python installations.
 
 ```sh
 toolframe --home ./my-app mcp list --json

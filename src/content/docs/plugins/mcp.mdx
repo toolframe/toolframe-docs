@@ -91,13 +91,17 @@ The default session idle timeout is 1,800 seconds. Configure
 Keep FastMCP if your app only needs tools. To switch, rehearse on an isolated
 copy and follow the [migration and rollback guide](https://github.com/toolframe/toolframe-mcp/blob/v0.1.0/docs/migration.md).
 
+If you create a new Entry Register app with Core 0.9.1 to rehearse rollback,
+choose a full path without spaces. Keep existing apps at their original paths.
+
 1. Record the app ID, business package hashes, grants, tool schemas, and a known
    result. Pause writes and credential changes. Stop Core and back up the
    complete home and any external stores at the same recovery point.
 2. Upgrade Core to 0.10.0 with FastMCP still enabled. Compare data, tools, and
    allowed and denied requests. Stop Core again before changing providers.
-3. Replace the `[plugins.fastmcp]` and `[plugins.fastmcp.config]` tables in
-   `toolframe.toml`. To preserve a 300-second timeout, use these settings.
+3. In `toolframe.toml`, replace `[plugins.fastmcp]` and its
+   `[plugins.fastmcp.config]` table if present. To keep a 300-second
+   timeout, use these settings.
 
    ```toml
    [plugins.mcp]

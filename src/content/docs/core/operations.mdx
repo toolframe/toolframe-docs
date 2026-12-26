@@ -74,7 +74,16 @@ Follow `tools[].target_owner`, `service` and `method` into `methods` for the sel
 
 ## Read MCP resources and render prompts
 
-Use [Toolframe MCP](../../plugins/mcp/) for resources and prompts. The 0.10.0 launcher prepares its client on the first `mcp` command. For a direct Python installation, install `toolframe-core[mcp]==0.10.0` and use `toolframe-core` in place of `toolframe`. The CLI connects to the running application's `/mcp` endpoint on loopback or a wildcard listener. For protected access, inject an existing MCP key into `TOOLFRAME_MCP_KEY` for the CLI process. The client never issues a key or uses the management token.
+Use [Toolframe MCP](../../plugins/mcp/) for resources and prompts. The 0.10.0
+launcher prepares its client on the first `mcp` command. On Intel Macs,
+use the [native launcher](../quick-start/#before-you-begin). On other
+platforms you can also install `toolframe-core[mcp]==0.10.0` directly and
+use `toolframe-core` in place of `toolframe`.
+
+The CLI connects to the running application's `/mcp` endpoint on loopback
+or a wildcard listener. For protected access, inject an existing MCP key
+into `TOOLFRAME_MCP_KEY` for the CLI process. The client never issues a key
+or uses the management token.
 
 ```sh
 toolframe --home ./my-app mcp resource list --json
