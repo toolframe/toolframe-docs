@@ -1,0 +1,46 @@
+---
+title: Package versions
+description: Find the releases used in the Toolframe guides and open the source for each package.
+---
+
+Use these versions to reproduce the guides. Select a package to open its
+release tag on GitHub. An existing application keeps its own plugin versions
+in `toolframe.lock`.
+
+## Launcher, Core, and development tools
+
+The [native launcher](https://pypi.org/project/toolframe/0.10.0/) and Core
+share a release. Install the launcher with `uv tool install toolframe==0.10.0`.
+It prepares the matching Core version on first use.
+
+| Guide | Package and version |
+| --- | --- |
+| [Run an application](../../core/quick-start/) | [toolframe-core 0.10.0](https://github.com/toolframe/toolframe-core/tree/v0.10.0) |
+| [Build a plugin](../../sdk/authoring/) | [toolframe-sdk 0.4.4](https://github.com/toolframe/toolframe-sdk/tree/v0.4.4) |
+| [Test an installed plugin](../../testkit/) | [toolframe-testkit 0.3.0](https://github.com/toolframe/toolframe-testkit/tree/v0.3.0) |
+
+## Plugins
+
+Use the [plugin directory](../../plugins/map/) to search by ID, package, or task.
+Both MCP providers are available. Enable one per application.
+
+| Guide | Package and version |
+| --- | --- |
+| [Audit](../../plugins/audit/) | [toolframe-audit 0.2.2](https://github.com/toolframe/toolframe-audit/tree/v0.2.2) |
+| [Auth](../../plugins/auth/) | [toolframe-auth 0.3.3](https://github.com/toolframe/toolframe-auth/tree/v0.3.3) |
+| [Backup](../../plugins/backup/) | [toolframe-backup 0.2.3](https://github.com/toolframe/toolframe-backup/tree/v0.2.3) |
+| [Dashboard Auth](../../plugins/dashboard-auth/) | [toolframe-dashboard-auth 0.2.2](https://github.com/toolframe/toolframe-dashboard-auth/tree/v0.2.2) |
+| [Entry Register](../../plugins/entry-register/) | [toolframe-demo-entry-register 0.4.2](https://github.com/toolframe/toolframe-demo-entry-register/tree/v0.4.2) |
+| [FastMCP](../../plugins/fastmcp/) | [toolframe-fastmcp 0.3.2](https://github.com/toolframe/toolframe-fastmcp/tree/v0.3.2) |
+| [Jobs](../../plugins/jobs/) | [toolframe-jobs 0.2.1](https://github.com/toolframe/toolframe-jobs/tree/v0.2.1) |
+| [llms.txt](../../plugins/llms-txt/) | [toolframe-llms-txt 0.3.2](https://github.com/toolframe/toolframe-llms-txt/tree/v0.3.2) |
+| [Toolframe MCP](../../plugins/mcp/) | [toolframe-mcp 0.1.0](https://github.com/toolframe/toolframe-mcp/tree/v0.1.0) |
+| [MCP Auth](../../plugins/mcp-auth/) | [toolframe-mcp-auth 0.3.2](https://github.com/toolframe/toolframe-mcp-auth/tree/v0.3.2) |
+| [Local object storage](../../plugins/object-store-local/) | [toolframe-object-store-local 0.2.2](https://github.com/toolframe/toolframe-object-store-local/tree/v0.2.2) |
+| [S3 object storage](../../plugins/object-store-s3/) | [toolframe-object-store-s3 0.3.0](https://github.com/toolframe/toolframe-object-store-s3/tree/v0.3.0) |
+| [OIDC Auth](../../plugins/oidc-auth/) | [toolframe-oidc-auth 0.3.4](https://github.com/toolframe/toolframe-oidc-auth/tree/v0.3.4) |
+| [Scheduler](../../plugins/scheduler/) | [toolframe-scheduler 0.1.0](https://github.com/toolframe/toolframe-scheduler/tree/v0.1.0) |
+| [PostgreSQL](../../plugins/sql-postgres/) | [toolframe-sql-postgres 0.3.0](https://github.com/toolframe/toolframe-sql-postgres/tree/v0.3.0) |
+| [SQLite](../../plugins/sql-sqlite/) | [toolframe-sql-sqlite 0.4.2](https://github.com/toolframe/toolframe-sql-sqlite/tree/v0.4.2) |
+| [Streamlit Dashboard](../../plugins/streamlit-dashboard/) | [toolframe-streamlit-dashboard 0.5.3](https://github.com/toolframe/toolframe-streamlit-dashboard/tree/v0.5.3) |
+| [Web](../../plugins/web/) | [toolframe-web 0.1.1](https://github.com/toolframe/toolframe-web/tree/v0.1.1) |

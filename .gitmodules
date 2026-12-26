@@ -78,3 +78,7 @@
 	path = sources/sdk
 	url = https://github.com/toolframe/toolframe-sdk.git
 	branch = main
+[submodule "testkit"]
+	path = sources/testkit
+	url = https://github.com/toolframe/toolframe-testkit.git
+	branch = main

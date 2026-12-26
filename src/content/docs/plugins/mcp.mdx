@@ -40,15 +40,15 @@ Keep it out of command arguments and logs.
 
 ## Try a reading list
 
-Use the [Reading List example](https://github.com/toolframe/toolframe-mcp/tree/main/examples/reading-list)
-in a disposable app. Set `APP` to the app home’s absolute path. From the
-example directory, build the view and install the wheel with pnpm 11,
+Use [Reading List from the v0.1.0 tag](https://github.com/toolframe/toolframe-mcp/tree/v0.1.0/examples/reading-list)
+in a disposable app. Set `APP` to the app home’s absolute path. From
+`examples/reading-list`, build the view and install the example with pnpm 11,
 Python 3.14, and uv.
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm build
-uv build --wheel
+uv build --python 3.14 --wheel
 toolframe --home "$APP" plugin add ./dist/toolframe_example_reading_list-0.1.0-py3-none-any.whl --enable
 ```
 
@@ -89,7 +89,7 @@ The default session idle timeout is 1,800 seconds. Configure
 ## Switch from FastMCP
 
 Keep FastMCP if your app only needs tools. To switch, rehearse on an isolated
-copy and follow the [migration and rollback guide](https://github.com/toolframe/toolframe-mcp/blob/main/docs/migration.md).
+copy and follow the [migration and rollback guide](https://github.com/toolframe/toolframe-mcp/blob/v0.1.0/docs/migration.md).
 
 1. Record the app ID, business package hashes, grants, tool schemas, and a known
    result. Pause writes and credential changes. Stop Core and back up the

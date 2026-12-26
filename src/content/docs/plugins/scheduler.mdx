@@ -28,12 +28,12 @@ and needs no Jobs, Dashboard, or MCP plugin.
 
 ## Trigger a report now
 
-Try the [Scheduled Report example](https://github.com/toolframe/toolframe-scheduler/tree/main/examples/scheduled-report)
-in a local app. Set `APP` to the home’s absolute path. From the example
-directory, build and install the business plugin with Python 3.14 and uv.
+Try [Scheduled Report from the v0.1.0 tag](https://github.com/toolframe/toolframe-scheduler/tree/v0.1.0/examples/scheduled-report)
+in a local app. Set `APP` to the home’s absolute path. From `examples/scheduled-report`,
+build and install the business plugin with Python 3.14 and uv.
 
 ```sh
-uv build --wheel
+uv build --python 3.14 --wheel
 toolframe --home "$APP" plugin add ./dist/toolframe_scheduled_report-0.1.0-py3-none-any.whl --enable
 toolframe --home "$APP" plugin status scheduled-report --check
 ```
@@ -60,7 +60,7 @@ still works. Resuming skips paused slots and keeps the original schedule.
 ## Bind your own plugin
 
 Declare this dependency in `PluginDefinition.requires`. The consumer needs
-only the SDK and the [scheduler.schedules v1 contract](https://github.com/toolframe/toolframe-scheduler/blob/main/docs/contract.md).
+only the SDK and the [scheduler.schedules v1 contract](https://github.com/toolframe/toolframe-scheduler/blob/v0.1.0/docs/contract.md).
 
 ```python
 from toolframe_sdk import Requirement
@@ -125,7 +125,7 @@ appear. Choose a `misfire` policy and allow for the polling interval in
 | `latest` | The newest slot, even if late. |
 | `catch_up` | The newest `catch_up_limit` slots, oldest first. The limit defaults to 1 and can be at most 50. |
 
-These [timing rules](https://github.com/toolframe/toolframe-scheduler/blob/main/docs/timing.md)
+These [timing rules](https://github.com/toolframe/toolframe-scheduler/blob/v0.1.0/docs/timing.md)
 select missed runs. Execution retries belong to the worker.
 
 ## Hand work to Jobs

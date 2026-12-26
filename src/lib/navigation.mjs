@@ -59,6 +59,7 @@ export const sidebar = [
   {
     label: 'Reference',
     items: [
+      { slug: 'reference/versions', label: 'Package versions' },
       {
         label: 'Environment variables',
         items: [

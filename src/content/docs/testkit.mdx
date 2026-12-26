@@ -58,7 +58,7 @@ uv run --with toolframe-testkit==0.3.0 python check_install.py
 ```
 
 Testkit can add `toolframe-sql-sqlite==0.4.2` for `toolframe.sql`. If a
-different service is missing, use [ApplicationHarness](https://github.com/toolframe/toolframe-testkit/blob/main/docs/harness.md#compose-an-application)
+different service is missing, use [ApplicationHarness](https://github.com/toolframe/toolframe-testkit/blob/v0.3.0/docs/harness.md#compose-an-application)
 to install the providers your plugin needs.
 
 ## Interpret failures
@@ -88,6 +88,6 @@ regular cache can still cause setup to fail.
 
 Pass `--adapter` a trusted package name, exact `name==version`, or local wheel.
 The distribution must own a `toolframe-test-adapter` command that implements
-[Core’s adapter protocol](https://github.com/toolframe/toolframe-core/blob/main/docs/plugin-testing.md#adapter-protocol-v1).
+[Core’s adapter protocol](https://github.com/toolframe/toolframe-core/blob/v0.10.0/docs/plugin-testing.md#adapter-protocol-v1).
 Core installs only the selected adapter and its dependencies. If it fails,
 the command reports the failure without trying Testkit.
