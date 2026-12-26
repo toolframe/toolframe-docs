@@ -186,7 +186,19 @@ Core checks both listing and direct requests. The tool and its UI require
 the combined tool, method and view scopes. In this example a reader can
 use the guide and prompt. The tool and view also require preview access.
 
-Follow `nextCursor` to the end of each list. Reinitialize after changing
-identity, replacing the catalog or restarting Core. Updating only the backend
-can preserve sessions. Resource subscriptions, completions and change notifications are
-unavailable. The Dashboard keeps its own embedding restrictions.
+Follow `nextCursor` to the end of each list. Clients that use the
+[Streamable HTTP handshake](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
+can check `listChanged` on each capability. After `notifications/initialized`,
+open `GET /mcp` with `Accept: text/event-stream`, the session ID, negotiated
+protocol version and the same credential. On `notifications/tools/list_changed`
+or `notifications/prompts/list_changed`, list that group again from page one.
+On `notifications/resources/list_changed`, refresh both `resources/list`
+and `resources/templates/list`.
+
+A successful catalog update keeps the live provider session and sends
+hints for changed lists visible to the caller. Hints can coalesce.
+Reconnect the GET stream and refresh all lists after a disconnect. Start
+a new session on HTTP 404, expiry, identity change, provider replacement
+or Core restart. Check the outcome of interrupted writes before retrying.
+Clients without `listChanged` can refresh explicitly. Resource subscriptions
+and completions are unavailable. Dashboard embedding restrictions still apply.
