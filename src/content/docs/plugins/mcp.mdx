@@ -1,0 +1,125 @@
+---
+title: Toolframe MCP
+description: Serve tools, resources, URI templates, prompts, and interactive MCP Apps over Streamable HTTP, or switch an existing app from FastMCP.
+---
+
+Use `toolframe-mcp` when a client needs to read resources, render prompts,
+or display an MCP App alongside a tool result. One provider serves `/mcp`.
+[FastMCP](../fastmcp/) remains available for tools and is the provider in
+the [Entry Register quick start](../../core/quick-start/). Upgrading Core
+leaves that choice in place.
+
+## Connect a new app
+
+Use the Toolframe 0.10.0 launcher and Core with SDK 0.4.4. For an app with
+FastMCP, follow [Switch from FastMCP](#switch-from-fastmcp) instead.
+For a new, empty app, start Core in one terminal.
+
+```sh
+toolframe --home ./my-app init --port 0
+toolframe --home ./my-app serve
+```
+
+In a second terminal, install the provider and check what the client can see.
+
+```sh
+toolframe --home ./my-app plugin add 'pypi:toolframe-mcp==0.1.0' --enable
+toolframe --home ./my-app plugin status mcp --check --json
+toolframe --home ./my-app mcp list --json
+```
+
+Expect an active provider and an empty `tools` array until a business plugin
+publishes a visible tool. For an external client, append `/mcp` to the
+current origin printed by Core. A restart can change the port.
+
+MCP starts public. Dashboard sign-in is separate. Before sharing the endpoint,
+configure [protected MCP access](../mcp-auth/) or [OIDC delegation](../oidc-auth/).
+For the CLI, leave `TOOLFRAME_MCP_KEY` unset in public mode. In protected mode,
+inject an existing bearer key into that variable for the client process.
+Keep it out of command arguments and logs.
+
+## Try a reading list
+
+Use the [Reading List example](https://github.com/toolframe/toolframe-mcp/tree/main/examples/reading-list)
+in a disposable app. Set `APP` to the app home’s absolute path. From the
+example directory, build the view and install the wheel with pnpm 11,
+Python 3.14, and uv.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build
+uv build --wheel
+toolframe --home "$APP" plugin add ./dist/toolframe_example_reading_list-0.1.0-py3-none-any.whl --enable
+```
+
+Return to the parent directory of `my-app`. In protected mode, give the
+client `reading-list.read` to read the guide and render the prompt.
+
+```sh
+toolframe --home ./my-app mcp resource read reading://list/guide --json
+printf '%s\n' '{"topic":"oceans"}' | toolframe --home ./my-app mcp prompt get explore --stdin --json
+```
+
+Expect a text resource and a message asking for a reading order for oceans.
+The tool and its paired view require **both** `reading-list.read` and
+`reading-list.preview`. With those grants, inspect and call the tool.
+
+```sh
+toolframe --home ./my-app mcp describe reading-list__list --json
+printf '%s\n' '{}' | toolframe --home ./my-app mcp call reading-list__list --stdin --json
+```
+
+The CLI returns text and structured book data. An Apps host can also render
+`ui://reading-list/list.html`. See [CLI discovery and templates](../../core/operations/#read-mcp-resources-and-render-prompts)
+or [publish your own resources and views](../../sdk/mcp/).
+
+## Keep a client up to date
+
+Each CLI invocation opens a fresh connection. In a long-lived client, follow
+`nextCursor` until absent. Each page contains up to 100 visible items. Check
+[which lists to refresh on a change](../../sdk/mcp/#check-access-and-reloads).
+Clients without `listChanged` support must refresh explicitly. This includes
+clients using the 2026-07-28 protocol. The provider supports neither resource
+subscriptions nor completions.
+
+The default session idle timeout is 1,800 seconds. Configure
+`session_idle_timeout` under `[plugins.mcp.config]` or use the
+[plugin override](../../reference/environment/plugins/#plugin-scoped-public-settings).
+
+## Switch from FastMCP
+
+Keep FastMCP if your app only needs tools. To switch, rehearse on an isolated
+copy and follow the [migration and rollback guide](https://github.com/toolframe/toolframe-mcp/blob/main/docs/migration.md).
+
+1. Record the app ID, business package hashes, grants, tool schemas, and a known
+   result. Pause writes and credential changes. Stop Core and back up the
+   complete home and any external stores at the same recovery point.
+2. Upgrade Core to 0.10.0 with FastMCP still enabled. Compare data, tools, and
+   allowed and denied requests. Stop Core again before changing providers.
+3. Replace the `[plugins.fastmcp]` and `[plugins.fastmcp.config]` tables in
+   `toolframe.toml`. To preserve a 300-second timeout, use these settings.
+
+   ```toml
+   [plugins.mcp]
+   source = "pypi:toolframe-mcp==0.1.0"
+   enabled = true
+
+   [plugins.mcp.config]
+   session_idle_timeout = 300
+   ```
+
+4. Update bindings, required capabilities, and scripts naming `fastmcp`.
+   `plugin update --source` cannot change a plugin ID. Replace
+   `TOOLFRAME_PLUGIN__FASTMCP__SESSION_IDLE_TIMEOUT` with
+   `TOOLFRAME_PLUGIN__MCP__SESSION_IDLE_TIMEOUT`. Copy any effective
+   `FASTMCP_HTTP_SESSION_IDLE_TIMEOUT` value into TOML. Keep `[mcp_access]`,
+   credentials, and business sources unchanged. Let Core reconcile its lock.
+5. Restart Core. Require a ready app with the same ID and `mcp` as its only
+   active MCP provider. Reconnect with fresh sessions and compare the saved
+   checks before resuming writes.
+
+If verification fails, keep writes paused and stop Core. Restore the previous
+home at its original path, matching external state, environment, and Core.
+Reconcile changes since backup, including credential revocations, before
+reopening access. Withdraw any provider-specific declarations before
+returning to FastMCP.

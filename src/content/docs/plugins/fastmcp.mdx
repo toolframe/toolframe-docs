@@ -19,7 +19,9 @@ Use your actual port in place of `54321`, and update the client URL after a rest
 
 The [quick-start application](../../core/quick-start/) includes FastMCP and the `entry-register__list_entries` tool. Business plugins publish the tools that this provider serves.
 
-For resources, prompts and interactive views, see [Publish MCP resources, prompts and Apps](../../sdk/mcp/). That guide uses the separate `mcp` provider.
+For resources, prompts, and interactive views, choose [Toolframe MCP](../mcp/).
+Upgrading Core keeps FastMCP in place. [Switch providers](../mcp/#switch-from-fastmcp)
+only if you need the additional capabilities. Enable one provider for `/mcp` at a time.
 
 ## Connect and verify
 
@@ -41,7 +43,7 @@ A connected client sees only the resources permitted by its identity. Its tool l
 
 ## Use a local CLI client
 
-If `toolframe --help` lists `mcp`, the launcher can open a fresh client connection to the running application's `/mcp` endpoint. Keep Core listening on loopback or a wildcard address. Direct Python installations need the matching `toolframe-core[mcp]` extra and use the `toolframe-core` executable.
+The Toolframe 0.10.0 launcher opens a fresh client connection to the running application's `/mcp` endpoint. Keep Core listening on loopback or a wildcard address. Direct Python installations need `toolframe-core[mcp]==0.10.0` and use the `toolframe-core` executable.
 
 ```sh
 toolframe --home ./my-app mcp list --json
@@ -55,7 +57,7 @@ List tools again after a reload or key change. Describe returns the visible tool
 
 ## Publish an equipment lookup
 
-This example assumes your plugin already provides an `equipment.items` service with a read-only `lookup` method. Add a resource to expose it.
+This example assumes your plugin already provides an `equipment.items` service with a read-only `lookup` method. Add a resource to expose it. You can also [bind a typed method](../../sdk/typed-services/#publish-one-method-as-an-mcp-tool) to publish an ordinary tool.
 
 ```python
 from toolframe_sdk import Resource

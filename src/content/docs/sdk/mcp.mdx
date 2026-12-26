@@ -10,22 +10,11 @@ names, schemas and results.
 
 ## Connect a new application
 
-Use a local `toolframe-mcp` 0.1.0 wheel, Toolframe SDK 0.4.4 and a matching
-Core build that supports MCP presentation contract 1. Set `WHEELS` to the
-absolute directory containing the local wheels. Start that Core build with
-`TOOLFRAME_WHEELHOUSE="$WHEELS"`. For a running application with no other MCP
-provider enabled, use the corresponding Core environment.
-
-```sh
-toolframe-core --home "$APP" plugin add "$WHEELS/toolframe_mcp-0.1.0-py3-none-any.whl" --enable
-toolframe-core --home "$APP" plugin status mcp --json --check
-```
-
-Append `/mcp` to the origin shown by Core. Use the app's
-[MCP access policy](../../plugins/mcp-auth/) and a permitted bearer key for
-protected access. The [FastMCP guide](../../plugins/fastmcp/) applies to
-apps using `fastmcp`. To switch an existing app, follow `docs/migration.md`
-in the `toolframe-mcp` checkout. Only one provider can own the MCP route.
+Use [Toolframe MCP 0.1.0](../../plugins/mcp/) with Core 0.10.0 and SDK 0.4.4
+for MCP presentation contract 1. If you only need a tool, you can also
+[bind a business method](../typed-services/#publish-one-method-as-an-mcp-tool)
+and serve it through [FastMCP](../../plugins/fastmcp/). Enable only one
+provider for `/mcp`. Existing apps can [switch providers](../../plugins/mcp/#switch-from-fastmcp).
 
 ## Publish a file and a prompt
 
@@ -120,7 +109,7 @@ within 256 printable characters. An unavailable binding hides the template.
 
 ## Attach an interactive view
 
-Pair a tool with a packaged `ui://` resource owned by the same plugin.
+Pair one tool with one packaged `ui://` resource owned by the same plugin.
 This example assumes a `reading-list.books` service with a `list` method
 requiring `reading-list.read` and a declared `reading-list.preview` scope.
 
@@ -153,6 +142,14 @@ tool = Resource(
 )
 ```
 
+Package `list.html` as UTF-8 and add both `view` and `tool` to the plugin’s
+`resources` tuple. The default is a borderless view. Omitting `prefersBorder`
+or setting it to `False` sends `_meta.ui.prefersBorder` as `false` on both
+`resources/list` and `resources/read`.
+To request a border and background, set `"prefersBorder": True` in the
+`ui://` resource’s `data`. This preference applies to one view. The host
+decides how to display it.
+
 Return the following shape from the method. The tool's optional output
 schema validates `structuredContent`. A service output schema covers the
 whole result.
@@ -176,27 +173,34 @@ An [MCP Apps host](https://modelcontextprotocol.io/extensions/apps/build)
 reads `_meta.ui.resourceUri` from the tool descriptor and loads the
 `text/html;profile=mcp-app` resource in a sandbox. Bundle the view's scripts
 and styles with the HTML. The provider declares no external connection or
-resource domains. The `examples/reading-list` directory in `toolframe-mcp`
-contains the full example and an AppBridge test host. Selecting a row updates
+resource domains. The [Reading List example](../../plugins/mcp/#try-a-reading-list)
+includes an AppBridge test host. Selecting a row updates
 model context. A text client can use the first field alone.
 
 ## Check access and reloads
 
 Core checks both listing and direct requests. The tool and its UI require
-the combined tool, method and view scopes. In this example a reader can
-use the guide and prompt. The tool and view also require preview access.
+the combined tool, method, and view scopes. In protected mode, a key with
+`reading-list.read` can use the guide and prompt. Both the tool and the
+view require `reading-list.read` and `reading-list.preview`.
 
 Follow `nextCursor` to the end of each list. Clients that use the
 [Streamable HTTP handshake](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
 can check `listChanged` on each capability. After `notifications/initialized`,
-open `GET /mcp` with `Accept: text/event-stream`, the session ID, negotiated
-protocol version and the same credential. On `notifications/tools/list_changed`
-or `notifications/prompts/list_changed`, list that group again from page one.
-On `notifications/resources/list_changed`, refresh both `resources/list`
-and `resources/templates/list`.
+open `GET /mcp` with `Accept: text/event-stream`, `Mcp-Session-Id`, the
+negotiated `MCP-Protocol-Version`, and the same credential. Keep sending
+requests by POST on that session.
+
+| Notification | Restart from page one |
+| --- | --- |
+| `notifications/tools/list_changed` | `tools/list` |
+| `notifications/resources/list_changed` | `resources/list` and `resources/templates/list` |
+| `notifications/prompts/list_changed` | `prompts/list` |
 
 A successful catalog update keeps the live provider session and sends
-hints for changed lists visible to the caller. Hints can coalesce.
+hints for changed lists visible to the caller. Staging, failed reloads,
+and edits that only change content produce no notification. Read the
+resource again for current content. Hints can coalesce and have no replay.
 Reconnect the GET stream and refresh all lists after a disconnect. Start
 a new session on HTTP 404, expiry, identity change, provider replacement
 or Core restart. Check the outcome of interrupted writes before retrying.

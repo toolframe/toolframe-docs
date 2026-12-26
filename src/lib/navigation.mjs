@@ -30,7 +30,7 @@ export const sidebar = [
       { slug: 'sdk/contracts', label: 'Services and permissions' },
       { slug: 'sdk/typed-services', label: 'Typed services' },
       { slug: 'sdk/storage', label: 'Store plugin data' },
-      { slug: 'sdk/mcp', label: 'Publish MCP resources and Apps' },
+      { slug: 'sdk/mcp', label: 'MCP resources, prompts, and Apps' },
     ],
   },
   {
@@ -41,7 +41,7 @@ export const sidebar = [
       { slug: 'plugins/entry-register', label: 'Entry Register example' },
       pluginGroup('Interfaces', [
         ['web', 'Web'], ['streamlit-dashboard', 'Streamlit Dashboard'],
-        ['fastmcp', 'FastMCP'], ['llms-txt', 'llms.txt'],
+        ['mcp', 'Toolframe MCP'], ['fastmcp', 'FastMCP'], ['llms-txt', 'llms.txt'],
       ]),
       pluginGroup('Identity and access', [
         ['auth', 'Auth'], ['dashboard-auth', 'Dashboard Auth'],

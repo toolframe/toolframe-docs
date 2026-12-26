@@ -74,7 +74,7 @@ Follow `tools[].target_owner`, `service` and `method` into `methods` for the sel
 
 ## Read MCP resources and render prompts
 
-Run `toolframe mcp --help` to check for the `resource` and `prompt` commands. They connect to the running application's `/mcp` endpoint. For protected access, inject an existing MCP key into `TOOLFRAME_MCP_KEY` for the CLI process. The client never issues a key or uses the management token.
+Use [Toolframe MCP](../../plugins/mcp/) for resources and prompts. The 0.10.0 launcher prepares its client on the first `mcp` command. For a direct Python installation, install `toolframe-core[mcp]==0.10.0` and use `toolframe-core` in place of `toolframe`. The CLI connects to the running application's `/mcp` endpoint on loopback or a wildcard listener. For protected access, inject an existing MCP key into `TOOLFRAME_MCP_KEY` for the CLI process. The client never issues a key or uses the management token.
 
 ```sh
 toolframe --home ./my-app mcp resource list --json
@@ -84,7 +84,7 @@ toolframe --home ./my-app mcp prompt list --json
 
 The three commands follow every page and return `resources`, `resourceTemplates` and `prompts` arrays. An empty array means no entries are visible. A server without the requested capability or method, including template listing, returns `mcp_unsupported` (exit 4).
 
-Choose a URI and prompt from your provider. For example, a reading list might offer these commands.
+Choose a URI and prompt from your provider. With the [Reading List example](../../plugins/mcp/#try-a-reading-list) and `reading-list.read`, try these commands.
 
 ```sh
 toolframe --home ./my-app mcp resource read reading://list/summary --json
