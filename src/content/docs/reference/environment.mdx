@@ -78,7 +78,7 @@ require authentication keep their own rules.
 
 Check `toolframe --home ./my-app --json status` in another terminal. Under
 `access`, compare `configured` (saved), `environment_mode` (override) and
-`mode` (effective). Published Core versions through 0.9.1 ignore the variable.
+`mode` (effective). This override requires Core 0.10.0 or later.
 Confirm that `environment_mode` matches your choice before relying on it.
 
 The override survives `apply` and plugin reloads. Core leaves the saved mode

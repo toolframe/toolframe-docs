@@ -60,7 +60,7 @@ When an error or diagnosis includes `location`, check the indicated file, key, e
 
 ## Inspect running contracts
 
-With a Core installation that lists `context` in `toolframe --help`, look up a plugin or an exact tool name.
+On Toolframe 0.10.0, look up a plugin or an exact tool name with the local management client.
 
 ```sh
 toolframe --home ./my-app context --plugin entry-register --json
@@ -97,6 +97,8 @@ printf '%s\n' '{"topic":"space"}' | toolframe --home ./my-app mcp prompt get dis
 Use `--timeout SECONDS` to change the 30-second deadline. Each read or render is sent at most once. The CLI omits `_meta` and redacts recognized credentials. With `--json`, inspect `error.code` on stdout if the command fails.
 
 ## Reload a plugin with a preview
+
+When iterating on a local project, you can also [watch its source](../watch/) for one run and check which candidate serves each edit.
 
 Use a lifecycle preview when you want to reload Entry Register or change its availability. The preview shows which plugins the operation affects before workers change.
 

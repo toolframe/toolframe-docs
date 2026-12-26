@@ -18,6 +18,7 @@ export const sidebar = [
     items: [
       { slug: 'core', label: 'How an app runs' },
       { slug: 'core/operations', label: 'Manage an app' },
+      { slug: 'core/watch', label: 'Watch local sources' },
     ],
   },
   {
