@@ -84,6 +84,40 @@ name must be unique across the application.
   role and text objects. The service must belong to the plugin or resolve
   through an explicit dependency.
 
+## Read one item by URI
+
+Declare a template when the set of items varies. The following resource
+requires a `reading-list.books` service with a `get` method declared with
+`audience="business"`, `read_only=True` and a business scope.
+
+```python
+story = Resource(
+    id="story",
+    kind="mcp.resource_template",
+    required_scopes=("reading-list.read",),
+    data={
+        "uri_template": "reading://stories/{id}",
+        "name": "story",
+        "description": "Read one short story",
+        "mime_type": "text/plain",
+        "service": "reading-list.books",
+        "method": "get",
+    },
+)
+```
+
+Add `story` to `PluginDefinition.resources`. Use `resources/templates/list`
+to discover it. A `resources/read` request for `reading://stories/A%201`
+calls `get` with `{"id": "A 1"}` and returns the supplied text with that
+concrete URI. The caller needs the resource and method scopes. Core binds
+the URI to a declared method without opening a path or contacting a server.
+
+Use a fixed lowercase custom scheme and host. Each variable fills one
+path segment. Use one to sixteen distinct variable names and encode values
+as UTF-8 with percent escapes. Queries, fragments, path traversal, escaped
+separators and overlapping routes are invalid. Keep each decoded value
+within 256 printable characters. An unavailable binding hides the template.
+
 ## Attach an interactive view
 
 Pair a tool with a packaged `ui://` resource owned by the same plugin.
@@ -154,6 +188,5 @@ use the guide and prompt. The tool and view also require preview access.
 
 Follow `nextCursor` to the end of each list. Reinitialize after changing
 identity, replacing the catalog or restarting Core. Updating only the backend
-can preserve sessions. The provider supports fixed URIs and explicit reads.
-Resource templates, subscriptions, completions and change notifications are
+can preserve sessions. Resource subscriptions, completions and change notifications are
 unavailable. The Dashboard keeps its own embedding restrictions.
