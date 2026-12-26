@@ -50,6 +50,20 @@ In the Dashboard, open **Plugin management**. Its table shows **Enabled**, **Sta
 
 If the CLI cannot connect, confirm that `serve` is still running against the same home. If the browser still uses an old address after a port-`0` restart, run `open` again. If startup reports an invalid configuration, preserve the application's state, correct `toolframe.toml`, and retry.
 
+## Inspect running contracts
+
+With a Core installation that lists `context` in `toolframe --help`, look up a plugin or an exact tool name.
+
+```sh
+toolframe --home ./my-app context --plugin entry-register --json
+toolframe --home ./my-app context --tool entry-register__list_entries --json
+toolframe context --schema > context.schema.json
+```
+
+Omit both filters for the full report. Validate `schema_version: 1` responses against the schema from the matching CLI. Check the plugin's `active` version and generation before editing its source. A newer `candidate` may still be waiting for reload. A null `local_path` means Core has no app-relative source directory to show.
+
+Follow `tools[].target_owner`, `service` and `method` into `methods` for the selected contract. Check the input and output schemas, `read_only`, and the required scopes. Internal methods cannot be called directly. The existing management token grants diagnostic access through `system.plugins.read`. The reported principal and grants describe the management request. Use an MCP client to check the tools available to a particular key.
+
 ## Reload a plugin with a preview
 
 Use a lifecycle preview when you want to reload Entry Register or change its availability. The preview shows which plugins the operation affects before workers change.
