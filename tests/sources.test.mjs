@@ -18,6 +18,19 @@ test('includes a guide in the sidebar for each pinned package', () => {
   }
 });
 
+test('lists every pinned repository once with a matching package and release tag', async () => {
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  const guide = await readFile(resolve(root, 'src/content/docs/reference/versions.mdx'), 'utf8');
+  const releases = [...guide.matchAll(/\[(toolframe-[\w-]+) ([\d.]+)\]\((https:\/\/github\.com\/toolframe\/[\w-]+)\/tree\/v([\d.]+)\)/g)];
+  const repositories = releases.map(([, name, version, repository, tag]) => {
+    assert.equal(repository, `https://github.com/toolframe/${name}`);
+    assert.equal(version, tag, name);
+    return repository;
+  });
+  const pins = sourceDefinitions(root).map(({ url }) => url.replace(/\.git$/, ''));
+  assert.deepEqual(repositories.sort(), pins.sort());
+});
+
 test('maps every pinned plugin ID to its package and public GitHub repository', () => {
   const root = fileURLToPath(new URL('../', import.meta.url));
   const pins = sourceDefinitions(root).filter(({ key }) => key.startsWith('plugins/'));

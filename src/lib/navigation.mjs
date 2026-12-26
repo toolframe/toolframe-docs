@@ -18,6 +18,7 @@ export const sidebar = [
     items: [
       { slug: 'core', label: 'How an app runs' },
       { slug: 'core/operations', label: 'Manage an app' },
+      { slug: 'core/watch', label: 'Watch local sources' },
     ],
   },
   {
@@ -25,8 +26,11 @@ export const sidebar = [
     items: [
       { slug: 'sdk', label: 'How plugins work' },
       { slug: 'sdk/authoring', label: 'Build a plugin' },
+      { slug: 'testkit', label: 'Test an installed plugin' },
       { slug: 'sdk/contracts', label: 'Services and permissions' },
+      { slug: 'sdk/typed-services', label: 'Typed services' },
       { slug: 'sdk/storage', label: 'Store plugin data' },
+      { slug: 'sdk/mcp', label: 'MCP resources and Apps' },
     ],
   },
   {
@@ -37,7 +41,7 @@ export const sidebar = [
       { slug: 'plugins/entry-register', label: 'Entry Register example' },
       pluginGroup('Interfaces', [
         ['web', 'Web'], ['streamlit-dashboard', 'Streamlit Dashboard'],
-        ['fastmcp', 'FastMCP'], ['llms-txt', 'llms.txt'],
+        ['mcp', 'Toolframe MCP'], ['fastmcp', 'FastMCP'], ['llms-txt', 'llms.txt'],
       ]),
       pluginGroup('Identity and access', [
         ['auth', 'Auth'], ['dashboard-auth', 'Dashboard Auth'],
@@ -48,13 +52,14 @@ export const sidebar = [
         ['object-store-local', 'Local object storage'], ['object-store-s3', 'S3 object storage'],
       ]),
       pluginGroup('Operations', [
-        ['jobs', 'Jobs'], ['audit', 'Audit'], ['backup', 'Backup'],
+        ['scheduler', 'Scheduler'], ['jobs', 'Jobs'], ['audit', 'Audit'], ['backup', 'Backup'],
       ]),
     ],
   },
   {
     label: 'Reference',
     items: [
+      { slug: 'reference/versions', label: 'Package versions' },
       {
         label: 'Environment variables',
         items: [

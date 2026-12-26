@@ -139,6 +139,53 @@ Expect three passing tests and a wheel at
 stand-in because the calculation needs no host services. It validates the input
 and output explicitly. It does not exercise Core's worker or admission checks.
 
+## Test the installed plugin in isolation
+
+From `word-count`, use Toolframe 0.10.0 to check the local project with
+[Testkit 0.3.0](../../testkit/). Use only trusted code. Tests, plugins, and
+adapters run with your user permissions.
+
+```sh
+toolframe test .
+```
+
+The command ignores `--home`. Testkit starts a separate application with fresh
+credentials on a loopback port. It installs the plugin, checks its contract
+and readiness, then stops the application and removes its temporary home.
+By default, it skips pytest and makes no business calls.
+
+### Check that the method stays private
+
+Save this test as `tests/installed.py` to keep it out of pytest's default
+discovery. The `toolframe_application` fixture supplies the running application
+with the plugin already installed.
+
+```python title="tests/installed.py"
+def test_count_is_private(toolframe_application):
+    response = toolframe_application.service_call(
+        "word-count",
+        "word-count.text",
+        "count",
+        {"text": "Count these words"},
+        entrance="public",
+    )
+    assert response.status_code == 403
+```
+
+Test the built wheel and select this test explicitly. `--pytest` accepts one
+file, directory, or node ID relative to the directory where you run the command.
+
+```sh
+toolframe test ./dist/toolframe_word_count-0.1.0-py3-none-any.whl \
+  --pytest tests/installed.py::test_count_is_private --json
+```
+
+Core rejects the public call because `count` is internal. Expect one JSON object
+with `status` set to `passed` and `exit_code` set to `0`. On failure, read
+`summary` and follow `log_directory` to the redacted logs when available.
+See [Testkit](../../testkit/) for exit codes, timeouts, local wheels, the
+Python harness, and replacement adapters.
+
 ## Validate it in an application
 
 Initialize and start the tutorial application in another terminal.

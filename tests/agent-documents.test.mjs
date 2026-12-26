@@ -117,6 +117,14 @@ test('publishes async rendered content and groups every guide exactly once in ll
   assert.deepEqual(result.files.sort(), ['index.md', 'core.md', 'core/operations.md', 'sdk.md', 'plugins.md', 'plugins/web.md', 'reference/environment.md', 'llms.txt'].sort());
 });
 
+test('groups Testkit with SDK guides without listing it as a plugin', async (t) => {
+  const directory = await fixture(t);
+  await page(directory, 'testkit', { title: 'Test an installed plugin' });
+  const guides = await discoverAgentGuides({ directory, site });
+  assert.equal(guides[0].group, 'SDK');
+  assert.equal(guides[0].markdownUrl, `${base}/testkit.md`);
+});
+
 test('decodes rendered titles and descriptions and escapes index labels', async (t) => {
   const directory = await fixture(t);
   await page(directory, '', { title: 'Tools &amp; [guides]', description: 'Read &quot;Core&quot; &amp; SDK.' });
@@ -138,6 +146,24 @@ test('indexes registered IDs and package names only on published plugin guides',
   assert.ok(index.includes(`[Entry Register](${base}/plugins/entry-register.md): Plugin ID \`entry-register\`, package \`toolframe-demo-entry-register\`. Try the sample app.`));
   assert.equal(index.match(/Plugin ID /g)?.length, 1);
   assert.doesNotMatch(index, /toolframe-web|toolframe-map/);
+});
+
+test('distinguishes both MCP providers, MCP Auth, and scheduled work in llms.txt', async (t) => {
+  const directory = await fixture(t);
+  const packages = new Map([
+    ['fastmcp', 'toolframe-fastmcp'],
+    ['mcp', 'toolframe-mcp'],
+    ['mcp-auth', 'toolframe-mcp-auth'],
+    ['scheduler', 'toolframe-scheduler'],
+  ]);
+  for (const id of packages.keys()) await page(directory, `plugins/${id}`);
+  await page(directory, 'sdk/mcp');
+  await publishAgentDocuments({ directory, site });
+  const index = await readFile(resolve(directory, 'llms.txt'), 'utf8');
+  for (const [id, name] of packages) {
+    assert.ok(index.includes(`(${base}/plugins/${id}.md): Plugin ID \`${id}\`, package \`${name}\`.`));
+  }
+  assert.equal(index.match(/Plugin ID /g)?.length, packages.size);
 });
 
 test('rejects broken advertised output before writing agent artifacts', async (t) => {

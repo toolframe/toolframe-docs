@@ -51,7 +51,7 @@ Use publicly accessible product sources for guides and examples. The [source pin
 git submodule update --init -- sources/plugins/web
 ```
 
-After an upstream release, `pnpm docs:update plugins/web <tag-or-full-sha>` stages the new pin. Review it with `git diff --cached --submodule`, update the reference checkout, and exercise the affected examples. Commit the revised guide and its source pin together.
+After an upstream release, `pnpm docs:update plugins/web <tag-or-full-sha>` stages the new pin. Review it with `git diff --cached --submodule`, update the reference checkout, and exercise the affected examples. Update the [package versions](src/content/docs/reference/versions.mdx) and any links to the previous tag. Commit the revised guide and its source pin together.
 
 ## Publish to GitHub Pages
 

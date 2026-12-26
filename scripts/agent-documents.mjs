@@ -31,7 +31,7 @@ function fileUrl(file, base) {
 
 function groupFor(slug) {
   if (!slug) return 'Overview';
-  return ({ core: 'Core', sdk: 'SDK', plugins: 'Plugins', reference: 'Reference' })[slug.split('/')[0]] || 'Overview';
+  return ({ core: 'Core', sdk: 'SDK', testkit: 'SDK', plugins: 'Plugins', reference: 'Reference' })[slug.split('/')[0]] || 'Overview';
 }
 
 function outputFile(url, base) {

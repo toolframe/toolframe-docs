@@ -50,7 +50,64 @@ In the Dashboard, open **Plugin management**. Its table shows **Enabled**, **Sta
 
 If the CLI cannot connect, confirm that `serve` is still running against the same home. If the browser still uses an old address after a port-`0` restart, run `open` again. If startup reports an invalid configuration, preserve the application's state, correct `toolframe.toml`, and retry.
 
+### Follow a suggested command
+
+When an error or diagnosis includes `location`, check the indicated file, key, environment variable or plugin. For a missing service, inspect the binding and provider state. In JSON, each suggested action supplies `argv`, `purpose`, `required_scopes` and `changes_state`. Pass the argument array directly to a process runner so a path containing spaces stays intact.
+
+- `status` and `operation status ID` require `system.plugins.read` and only read state. Reading a failed operation returns its original failure code.
+- `plan` requires `system.plugins.manage` and records a new plan. Review it after a stale preview.
+- `migrate plan ID` requires `system.migrations.manage` and saves migration information. Use it to review a pending migration. A forward repair means the store may already have changed. Inspect the original store and provider first.
+
+## Inspect running contracts
+
+On Toolframe 0.10.0, look up a plugin or an exact tool name with the local management client.
+
+```sh
+toolframe --home ./my-app context --plugin entry-register --json
+toolframe --home ./my-app context --tool entry-register__list_entries --json
+toolframe context --schema > context.schema.json
+```
+
+Omit both filters for the full report. Validate `schema_version: 1` responses against the schema from the matching CLI. Check the plugin's `active` version and generation before editing its source. A newer `candidate` may still be waiting for reload. A null `local_path` means Core has no app-relative source directory to show.
+
+Follow `tools[].target_owner`, `service` and `method` into `methods` for the selected contract. Check the input and output schemas, `read_only`, and the required scopes. Internal methods cannot be called directly. The existing management token grants diagnostic access through `system.plugins.read`. The reported principal and grants describe the management request. Use an MCP client to check the tools available to a particular key.
+
+## Read MCP resources and render prompts
+
+Use [Toolframe MCP](../../plugins/mcp/) for resources and prompts. The 0.10.0
+launcher prepares its client on the first `mcp` command. On Intel Macs,
+use the [native launcher](../quick-start/#before-you-begin). On other
+platforms you can also install `toolframe-core[mcp]==0.10.0` directly and
+use `toolframe-core` in place of `toolframe`.
+
+The CLI connects to the running application's `/mcp` endpoint on loopback
+or a wildcard listener. For protected access, inject an existing MCP key
+into `TOOLFRAME_MCP_KEY` for the CLI process. The client never issues a key
+or uses the management token.
+
+```sh
+toolframe --home ./my-app mcp resource list --json
+toolframe --home ./my-app mcp resource templates --json
+toolframe --home ./my-app mcp prompt list --json
+```
+
+The three commands follow every page and return `resources`, `resourceTemplates` and `prompts` arrays. An empty array means no entries are visible. A server without the requested capability or method, including template listing, returns `mcp_unsupported` (exit 4).
+
+Choose a URI and prompt from your provider. With the [Reading List example](../../plugins/mcp/#try-a-reading-list) and `reading-list.read`, try these commands.
+
+```sh
+toolframe --home ./my-app mcp resource read reading://list/summary --json
+printf '%s\n' '{"topic":"space"}' | toolframe --home ./my-app mcp prompt get discuss --stdin --json
+```
+
+- Expand a template into a concrete URI before running `read`. The URI can be absent from the fixed resource list. Inspect `contents` for the URI, optional `mimeType` and either `text` or a base64 `blob`.
+- Pass `get` the exact prompt name. Send a single JSON object containing string values on stdin. Use `{}` for no arguments. Missing required arguments, extra arguments and non-string values return `invalid_input` (exit 2). Read the rendered `messages` and optional `description`.
+
+Use `--timeout SECONDS` to change the 30-second deadline. Each read or render is sent at most once. The CLI omits `_meta` and redacts recognized credentials. With `--json`, inspect `error.code` on stdout if the command fails.
+
 ## Reload a plugin with a preview
+
+When iterating on a local project, you can also [watch its source](../watch/) for one run and check which candidate serves each edit.
 
 Use a lifecycle preview when you want to reload Entry Register or change its availability. The preview shows which plugins the operation affects before workers change.
 

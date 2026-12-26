@@ -18,6 +18,7 @@ Send this text to the word counter.
 The [first-plugin tutorial](./authoring/) builds this word counter as a Python
 package. You will declare its service, implement the calculation, test the result,
 and build a wheel that Core can install.
+Use [Testkit](../testkit/) to check the installed wheel in a temporary application.
 
 ## How the SDK and Core work together
 
@@ -43,7 +44,7 @@ presentation or API contract with explicit permissions.
 
 ## Declare a deployment setting
 
-Core 0.9.0 resolves plugin-scoped settings and uses SDK 0.4.3 for its workers.
+Core has supported plugin-scoped settings since 0.9.0.
 Mark each top-level public field that operators can override in the environment.
 For example, `object-store-local` 0.2.2 declares this property in
 `PluginDefinition.config_schema["properties"]`.
@@ -91,6 +92,7 @@ plugin-defined message because their text can contain private values. See the
 <CardGrid>
   <LinkCard title="Write your first plugin" href="./authoring/" description="Generate a package, implement a word counter, and test it." />
   <LinkCard title="Define service contracts" href="./contracts/" description="Choose schemas, audiences, and required scopes." />
+  <LinkCard title="Declare typed services" href="./typed-services/" description="Derive a business method’s schemas from Python and bind a tool separately." />
   <LinkCard title="Keep plugin data" href="./storage/" description="Add a SQL dependency and store counting history." />
 </CardGrid>
 

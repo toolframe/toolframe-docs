@@ -1,0 +1,81 @@
+---
+title: Watch local plugin sources
+description: Reload one plugin or all local projects for a single Core run and use watch events to confirm which version is serving.
+---
+
+While editing a plugin, let Core rebuild it after each stable change.
+For example, install the [Web guide’s handover plugin](../../plugins/web/#start-with-a-working-notes-interface)
+from its local project. Stop the running host with **Ctrl+C** and wait for
+`Stopped.` before restarting with Toolframe 0.10.0.
+
+```sh
+toolframe --home ./my-app serve --watch handover --watch-events ./watch.jsonl
+```
+
+Open `/handover/` at the origin printed for this run. Port `0` can select
+a different port after a restart. If the page returns HTTP 503 during
+startup, wait for `toolframe --home ./my-app plugin status handover --check`
+to succeed and try again.
+
+In the handover project, change the **Notes** heading in
+`src/toolframe_handover/web/pages/notes/ui/templates/index.html` and save
+the file. Follow the build in the serving terminal. After a successful
+reload, refresh the page to see the new heading.
+
+## Choose what to watch
+
+Use a plugin ID with a local source directory containing `pyproject.toml`.
+An unknown ID, wheel, or remote package makes `--watch ID` fail at startup.
+To watch every eligible project instead, start the host with this command.
+
+```sh
+toolframe --home ./my-app serve --watch-all
+```
+
+Core reports the projects it skips. Choose one flag per run. Either flag
+replaces the saved watch selection and preserves manual stops across the app.
+Neither edits `toolframe.toml`. Without a flag, Core uses `watch = true` in
+individual plugin tables and preserves manual stops for those watched plugins.
+
+Core prepares Web assets, builds a wheel, and validates it. Enabled, running
+plugins reload. Disabled or manually stopped plugins receive validation only.
+Edits during a build wait for the next pass. Put extra generated paths in
+`.toolframeignore` to avoid unwanted rebuilds. Core already ignores `build/`,
+`dist/`, and `node_modules/`.
+
+## Confirm the active version
+
+The optional `--watch-events` path is relative to the directory where you
+run the command. Choose a new file in an existing writable directory or reuse
+a closed Toolframe watch log. Keep it outside watched projects, `.toolframe/`,
+and `data/`. An empty file, an unrelated file, a link, or `-` is invalid.
+
+From a second terminal in the same directory, inspect the latest events.
+
+```sh
+tail -n 10 ./watch.jsonl
+toolframe --home ./my-app plugin status handover --check --json
+```
+
+Each line is a JSON object with `schema` set to `toolframe.watch` and
+`schema_version` set to `1`. Match `progress` and `result` by `host_run` and
+`operation_id`. Check the plugin ID and `source_hash` for the edit you made.
+
+| Result | What to do |
+| --- | --- |
+| `reload` succeeded | Confirm `candidate` matches `active_candidate` and check `generation` before using the new code. |
+| `validate` succeeded | The candidate passed validation. Check the plugin’s state before enabling it. |
+| `failed` or `failed_recovered` | Read `diagnostic` and fix the reported file or setting. A failed build leaves the healthy worker serving. Recovery after activation failure can restart the previous candidate with a new generation. |
+| `blocked` | Inspect the operation and its suggested actions. A schema change needs a separate migration decision. |
+
+Use the operation ID from the result to read the journal entry. For a
+pending migration, the second command records a plan for review.
+
+```sh
+toolframe --home ./my-app operation status OPERATION_ID --json
+toolframe --home ./my-app migrate plan handover --json
+```
+
+Watch leaves existing data on its current schema. Review the
+[storage migration steps](../../plugins/sql-sqlite/) before applying a plan.
+After a failed build, save a corrected edit to retry.

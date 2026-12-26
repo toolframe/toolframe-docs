@@ -19,10 +19,11 @@ The [first-app guide](../core/quick-start/) installs a working combination. Foll
 | --- | --- |
 | Serve an HTML application with its scripts and styles | [Web](./web/) |
 | Put a Python form or data table in the shared dashboard | [Streamlit Dashboard](./streamlit-dashboard/) |
-| Let an MCP client call tools declared by your plugins | [FastMCP](./fastmcp/) |
+| Serve tools, resources, prompts, and interactive MCP Apps | [Toolframe MCP](./mcp/) |
+| Serve tools with the provider used in the Entry Register template | [FastMCP](./fastmcp/) |
 | Publish human-readable usage text that agents can discover | [llms.txt](./llms-txt/) |
 
-A single app can offer several interfaces. A dashboard user can add a row while an MCP client lists rows through a read-only tool.
+A single app can offer several interfaces. A dashboard user can add a row while an MCP client lists rows through a read-only tool. Choose one provider for `/mcp`. To change providers, [switch from FastMCP](./mcp/#switch-from-fastmcp).
 
 ## Choose where data lives
 
@@ -45,6 +46,7 @@ For a receipt app, the amount and date fit in a SQL row. Its scanned image fits 
 
 | When your app needs to… | Choose |
 | --- | --- |
+| Run recurring work at fixed intervals or on a local calendar | [Scheduler](./scheduler/) |
 | Queue work and let workers claim and complete it | [Jobs](./jobs/) |
 | Keep a durable history of events reported by a plugin | [Audit](./audit/) |
 | Create a recovery archive of a stopped application | [Backup](./backup/) |

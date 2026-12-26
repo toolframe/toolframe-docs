@@ -30,7 +30,12 @@ These commands assume an application is already running at `./my-app`, as in the
    toolframe --home ./my-app plugin add ./my-app/plugins/handover --enable
    ```
 
-   Capturing the source prepares its declared assets and packages the plugin. Check its result with `toolframe --home ./my-app plugin status handover --check`.
+   The first build downloads pinned htmx and Tailwind files from jsDelivr
+   and GitHub. Web verifies their hashes and caches the files for later builds.
+   If preparation reports `Downloads cannot access local or private networks`,
+   check that the download hosts resolve to public addresses on your network.
+
+   Check the installed plugin with `toolframe --home ./my-app plugin status handover --check`.
 
 3. ### Give the interface a public address
 
@@ -115,6 +120,8 @@ toolframe --home ./my-app plugin reload handover
 ```
 
 Refresh the page at the current origin. The image should load from a URL under `/handover/_tf/assets/`.
+
+For repeated edits, [watch the handover project](../../core/watch/) and check the active candidate after each rebuild.
 
 If you originally installed a wheel or index package, first point the plugin at this edited local source, then activate it.
 

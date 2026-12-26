@@ -1,0 +1,114 @@
+---
+title: Declare typed services
+description: Generate a business method’s input and output schemas from Python annotations, then choose whether to publish an MCP tool.
+---
+
+Use `toolframe-sdk` 0.4.4 to describe a business method once in Python.
+The SDK turns its annotations and defaults into an ordinary `ServiceSpec`.
+You still decide who can call it, whether it changes data, and where to expose it.
+
+## Define a read-only method
+
+Save this example as `notes.py`. The service returns up to 20 titles by
+default and accepts a limit from 1 to 100.
+
+```python title="notes.py"
+from typing import Annotated, TypedDict
+
+from toolframe_sdk import AuthorizationSpec, Plugin, PluginDefinition, ScopeSpec
+from toolframe_sdk.typed import IntRange, business_method, service_from
+
+
+class Page(TypedDict):
+    titles: list[str]
+
+
+class Notes(Plugin):
+    @business_method(scopes=("notes.read",), read_only=True)
+    async def browse(self, limit: Annotated[int, IntRange(1, 100)] = 20) -> Page:
+        """List the most recent note titles."""
+        return {"titles": ["Packing list", "Train times"][:limit]}
+
+    async def invoke(self, service, method, params):
+        if service == notes.name and method == "browse":
+            return await self.browse(**params)
+        return await super().invoke(service, method, params)
+
+
+notes = service_from("notes.api", Notes)
+plugin = PluginDefinition(
+    id="notes",
+    factory="notes:Notes",
+    authorization=AuthorizationSpec(scopes={"notes.read": ScopeSpec(title="Read notes")}),
+    services={notes.name: notes.spec},
+)
+```
+
+Inspect the generated schema from the directory containing `notes.py`.
+
+```sh
+uv run --with toolframe-sdk==0.4.4 python -c \
+  'from notes import notes; print(notes.spec.methods["browse"].input_schema["properties"]["limit"])'
+```
+
+Expect an integer with `minimum` 1, `maximum` 100, and `default` 20.
+A parameter with a default can be omitted. An annotation such as `str | None`
+allows JSON null and still requires a value unless you supply a default.
+
+`service_from` collects only decorated methods defined directly on the class.
+Keep the `invoke` routing and business checks in your plugin. Declare at least
+one [business scope](../contracts/#declare-a-visitor-permission) per method
+and set `read_only` explicitly. Set it to `False` for writes. Public HTTP access
+requires a separate `public_api=True` decision. This example leaves it off.
+
+## Publish one method as an MCP tool
+
+The service works without MCP. To let an MCP client list titles, insert this
+binding after `service_from` and add `resources=(browse_tool,)` to
+`PluginDefinition`.
+
+```python
+from toolframe_sdk.mcp import bind_tool
+
+browse_tool = bind_tool(notes, method="browse", id="list_notes", title="List notes")
+```
+
+[Package and install the plugin](../authoring/) with an MCP provider. A client
+with `notes.read` can discover `notes__list_notes`. Calling it with `{"limit": 1}`
+returns `{"titles": ["Packing list"]}`. Removing the binding leaves the service
+available to its callers.
+
+The tool inherits the method’s schemas, defaults, and description. You can
+require additional business scopes with `required_scopes` on the binding.
+Declare them in the plugin’s authorization catalog. Callers need both the
+method and tool permissions.
+
+### Limit the tool separately
+
+Replace the binding above to ask for five titles by default and allow at
+most ten. The service still accepts 100.
+
+```python
+from copy import deepcopy
+from toolframe_sdk.mcp import bind_tool
+
+params = deepcopy(notes.spec.methods["browse"].input_schema)
+params["properties"]["limit"].update(default=5, maximum=10)
+browse_tool = bind_tool(notes, method="browse", id="list_notes", input_schema=params)
+```
+
+Pass a complete, narrower schema. An output restriction validates the result
+and leaves its fields intact. Return an object with a nullable field for a
+missing value. MCP tools cannot return a top-level null.
+
+## Keep existing contracts
+
+Keep handwritten `MethodSpec` entries for internal and system methods or for
+types such as open dictionaries that the helper cannot represent. Pass them
+through `service_from(..., methods={...})` with distinct names. To bind a
+handwritten business service, wrap its spec in `DeclaredService("notes.api", spec)`
+from `toolframe_sdk.typed`.
+
+For an interactive result, see [how to pair a tool and a view](../mcp/#attach-an-interactive-view).
+The [SDK reference](https://github.com/toolframe/toolframe-sdk/blob/v0.4.4/docs/typed-services.md)
+covers supported types, schema restrictions, and external service bindings.
