@@ -52,7 +52,7 @@ export const sidebar = [
         ['object-store-local', 'Local object storage'], ['object-store-s3', 'S3 object storage'],
       ]),
       pluginGroup('Operations', [
-        ['jobs', 'Jobs'], ['audit', 'Audit'], ['backup', 'Backup'],
+        ['scheduler', 'Scheduler'], ['jobs', 'Jobs'], ['audit', 'Audit'], ['backup', 'Backup'],
       ]),
     ],
   },

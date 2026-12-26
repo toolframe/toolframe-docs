@@ -1,0 +1,142 @@
+---
+title: Schedule recurring work
+description: Run a report every three hours, trigger it on demand, and choose how Scheduler handles missed runs or hands work to Jobs.
+---
+
+Scheduler stores schedules and event history. Your business plugin polls
+for due events, runs the work, and records the outcome. It can also send
+work to [Jobs](../jobs/) for processing by a worker.
+
+## Install Scheduler
+
+Scheduler 0.1.0 supports one Core host with managed [SQLite](../sql-sqlite/).
+It requires `toolframe-sdk>=0.4.3,<1` and has no PostgreSQL migration.
+This example uses the Toolframe 0.10.0 launcher and Core, SDK 0.4.4, and
+SQLite 0.4.2.
+
+With `./my-app` running, install SQLite if it is missing, then enable Scheduler.
+Skip the first command for the [quick-start app](../../core/quick-start/).
+
+```sh
+toolframe --home ./my-app plugin add 'pypi:toolframe-sql-sqlite==0.4.2' --enable
+toolframe --home ./my-app plugin add 'pypi:toolframe-scheduler==0.1.0' --enable
+toolframe --home ./my-app plugin status scheduler --check
+```
+
+An active Scheduler is ready for a consumer. It has no built-in reports
+and needs no Jobs, Dashboard, or MCP plugin.
+
+## Trigger a report now
+
+Try the [Scheduled Report example](https://github.com/toolframe/toolframe-scheduler/tree/main/examples/scheduled-report)
+in a local app. Set `APP` to the home’s absolute path. From the example
+directory, build and install the business plugin with Python 3.14 and uv.
+
+```sh
+uv build --wheel
+toolframe --home "$APP" plugin add ./dist/toolframe_scheduled_report-0.1.0-py3-none-any.whl --enable
+toolframe --home "$APP" plugin status scheduled-report --check
+```
+
+The plugin registers `report` on its first background poll. Set `ORIGIN` to
+the current loopback origin printed by Core, including the port. These
+requests use local control and call the report plugin’s service.
+
+```sh
+base="$ORIGIN/_toolframe/v1/services/scheduled-report/scheduled-report.reports"
+curl -fsS "$base/get" --json '{"key":"report"}'
+curl -fsS "$base/trigger" --json '{"key":"report"}'
+curl -fsS "$base/history" --json '{"key":"report"}'
+```
+
+Match the returned event ID in history. Repeat the history request until the
+status is `succeeded`, then read `detail`. The manual trigger leaves the next
+three-hour slot, `next_at`, unchanged. Each new trigger creates another event.
+
+Use `pause` or `resume` with the same body. Pausing stops periodic work from
+becoming due. Pending events and leases remain valid, and a manual trigger
+still works. Resuming skips paused slots and keeps the original schedule.
+
+## Bind your own plugin
+
+Declare this dependency in `PluginDefinition.requires`. The consumer needs
+only the SDK and the [scheduler.schedules v1 contract](https://github.com/toolframe/toolframe-scheduler/blob/main/docs/contract.md).
+
+```python
+from toolframe_sdk import Requirement
+
+requires = {"schedules": Requirement(service="scheduler.schedules", version=1)}
+```
+
+Core binds the alias automatically when one compatible service is available.
+If several plugins provide it, choose one for the consumer in `toolframe.toml`.
+
+```toml
+[bindings]
+"scheduled-report/schedules" = "scheduler"
+```
+
+Review `toolframe --home ./my-app plan` and apply the selected plan with
+`toolframe --home ./my-app apply --plan-id PLAN_ID`. Before changing an
+existing binding, drain the old provider and reconcile outstanding leases.
+A switch routes future calls. It does not move schedules or history.
+
+### Register and claim events
+
+Use an admitted background task for writes. Activation and health checks
+cannot register a schedule. Call `register` with a stable key and one timing
+rule. Repeating the same definition preserves progress. Use a new key for
+a different definition.
+
+| Timing | Registration fields | Behavior |
+| --- | --- | --- |
+| Every three hours | `"interval_seconds": 10800` | First run three hours after registration, then every 10,800 elapsed seconds. |
+| Weekdays at 09:00 in New York | `"cron": "0 9 * * 1-5"` and `"timezone": "America/New_York"` | Five numeric cron fields in an IANA time zone. A missing local time is skipped. A repeated time runs once at its first occurrence. |
+
+Poll with `claim`. If it returns null, no work is available. Otherwise use
+the event’s private token and ID to `finish` the work before the lease expires.
+For direct work, finish with `succeeded` or `failed`. The default lease is
+30 seconds. An expired direct claim becomes `unknown`.
+Inspect the effect before retrying manually. Scheduler never replays failed
+or unknown direct work automatically.
+
+### Control who can make changes
+
+Scheduler methods are internal. Expose only scoped operations through the
+owning plugin. For visitor writes, register its declared business `write_scope`
+and require that exact scope at both the consumer and Scheduler. Keep
+`public_api=False`. The example uses `scheduled-report.read` for protected
+reads and `scheduled-report.write` for trigger, pause, and resume.
+
+Visitors need the write scope explicitly on their credential in both public
+and protected modes. Anonymous access and `all_business` alone do not qualify.
+Without `write_scope`, only owner tasks, local control, and operators can
+write. Only those callers can claim and finish events.
+
+## Recover after a delay
+
+A claim creates due events. Until the owner polls, no new periodic events
+appear. Choose a `misfire` policy and allow for the polling interval in
+`grace_seconds`, which defaults to one second.
+
+| Policy | Slots selected after downtime |
+| --- | --- |
+| `skip` (default) | Only the newest slot and only within the grace period. |
+| `latest` | The newest slot, even if late. |
+| `catch_up` | The newest `catch_up_limit` slots, oldest first. The limit defaults to 1 and can be at most 50. |
+
+These [timing rules](https://github.com/toolframe/toolframe-scheduler/blob/main/docs/timing.md)
+select missed runs. Execution retries belong to the worker.
+
+## Hand work to Jobs
+
+For queued delivery, register `delivery="jobs"` and let the business plugin
+call `jobs.queue` v1 itself. With Jobs 0.2.1, use the event ID as `logical_key`
+and keep the handler, payload, and retry settings stable. Finish the event
+as `enqueued` with the returned `job_id`. Look up the job to check its outcome.
+
+If the enqueue response or acknowledgement is lost, let the lease expire
+and reclaim the same event with a fresh token. Repeat the same enqueue and
+retain the Jobs record through recovery to avoid a duplicate job. Use `never`
+by default. Choose `safe` retries only for idempotent work. A single transaction cannot
+cover Scheduler, Jobs, and external side effects.

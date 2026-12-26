@@ -12,7 +12,7 @@ Open **Jobs** in a Streamlit dashboard to inspect waiting tasks, running work, a
 3. Read its handler, attempts, progress, checkpoint, result, and error details. The fields present depend on how far the job has progressed.
 4. To narrow the list, enter the producing plugin's exact ID in **Source**. **Rows** controls the returned page, from 1 to 100.
 
-A blank list means no retained jobs match those filters. Clear the filters or submit work through the business plugin that owns the job.
+A blank list means no retained jobs match those filters. Clear the filters or submit work through the business plugin that owns the job. To enqueue work on a recurring schedule, [hand events to Jobs](../scheduler/#hand-work-to-jobs) from that plugin.
 
 ## Enable the queue and its reader
 
@@ -30,7 +30,7 @@ Restart the host and check Jobs.
 toolframe --home ./my-app plugin status jobs --check
 ```
 
-The Jobs dashboard requires [Streamlit Dashboard](../streamlit-dashboard/) and the `jobs.read` scope. [FastMCP](../fastmcp/) exposes the read-only **List jobs** and **Get job** resources to authorized clients. Submit work through the producing plugin. The queue's enqueue and worker methods are internal service methods.
+The Jobs dashboard requires [Streamlit Dashboard](../streamlit-dashboard/) and the `jobs.read` scope. [Toolframe MCP](../mcp/) or [FastMCP](../fastmcp/) exposes the read-only **List jobs** and **Get job** tools to authorized clients. Submit work through the producing plugin. The queue's enqueue and worker methods are internal service methods.
 
 Enabling Jobs provides persistence and inspection. A producing plugin must also run workers with handlers for its work.
 

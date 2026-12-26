@@ -341,6 +341,7 @@ These plugins use runtime data, bindings, and service calls. Their workers also 
 - [MCP Auth](../../../plugins/mcp-auth/) uses the Auth service, runtime identity, and managed API-key records.
 - [Web](../../../plugins/web/) receives the application's web settings through Core's endpoint data. Its sealed frontend assets belong to the selected plugin artifact.
 - [Jobs](../../../plugins/jobs/) uses SQL bindings and service parameters. Worker polling, leases, and handler settings are configured through the `JobRunner` API.
+- [Scheduler](../../../plugins/scheduler/) uses managed SQLite. The consuming plugin registers timing, delivery, and recovery settings through `scheduler.schedules` v1.
 - [Entry Register](../../../plugins/entry-register/) uses SQL bindings and the caller's scopes. Its list limits and entry values are service inputs.
 
 Repository test switches such as `TOOLFRAME_TEST_S3_ENDPOINT`, `TOOLFRAME_TEST_S3_BUCKET`, `TOOLFRAME_AUDIT_CORE_TESTS`, and `TOOLFRAME_AUDIT_SDK_SOURCE` configure optional source-checkout tests. Their fixture values are not installed-plugin defaults.
