@@ -30,7 +30,12 @@ These commands assume an application is already running at `./my-app`, as in the
    toolframe --home ./my-app plugin add ./my-app/plugins/handover --enable
    ```
 
-   Capturing the source prepares its declared assets and packages the plugin. Check its result with `toolframe --home ./my-app plugin status handover --check`.
+   The first build downloads pinned htmx and Tailwind files from jsDelivr
+   and GitHub. Web verifies their hashes and caches the files for later builds.
+   If preparation reports `Downloads cannot access local or private networks`,
+   check that the download hosts resolve to public addresses on your network.
+
+   Check the installed plugin with `toolframe --home ./my-app plugin status handover --check`.
 
 3. ### Give the interface a public address
 

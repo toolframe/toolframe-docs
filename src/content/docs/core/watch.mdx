@@ -12,9 +12,15 @@ from its local project. Stop the running host with **Ctrl+C** and wait for
 toolframe --home ./my-app serve --watch handover --watch-events ./watch.jsonl
 ```
 
-Save a change to the page template. Follow the build in the serving terminal.
-After a successful reload, refresh the page at the current origin to see the
-change. The port can change when you restart an app that uses port `0`.
+Open `/handover/` at the origin printed for this run. Port `0` can select
+a different port after a restart. If the page returns HTTP 503 during
+startup, wait for `toolframe --home ./my-app plugin status handover --check`
+to succeed and try again.
+
+In the handover project, change the **Notes** heading in
+`src/toolframe_handover/web/pages/notes/ui/templates/index.html` and save
+the file. Follow the build in the serving terminal. After a successful
+reload, refresh the page to see the new heading.
 
 ## Choose what to watch
 
