@@ -34,6 +34,10 @@
 	path = sources/plugins/llms-txt
 	url = https://github.com/toolframe/toolframe-llms-txt.git
 	branch = main
+[submodule "plugins/mcp"]
+	path = sources/plugins/mcp
+	url = https://github.com/toolframe/toolframe-mcp.git
+	branch = main
 [submodule "plugins/mcp-auth"]
 	path = sources/plugins/mcp-auth
 	url = https://github.com/toolframe/toolframe-mcp-auth.git
@@ -49,6 +53,10 @@
 [submodule "plugins/oidc-auth"]
 	path = sources/plugins/oidc-auth
 	url = https://github.com/toolframe/toolframe-oidc-auth.git
+	branch = main
+[submodule "plugins/scheduler"]
+	path = sources/plugins/scheduler
+	url = https://github.com/toolframe/toolframe-scheduler.git
 	branch = main
 [submodule "plugins/sql-postgres"]
 	path = sources/plugins/sql-postgres

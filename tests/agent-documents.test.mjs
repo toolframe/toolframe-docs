@@ -148,6 +148,24 @@ test('indexes registered IDs and package names only on published plugin guides',
   assert.doesNotMatch(index, /toolframe-web|toolframe-map/);
 });
 
+test('distinguishes both MCP providers, MCP Auth, and scheduled work in llms.txt', async (t) => {
+  const directory = await fixture(t);
+  const packages = new Map([
+    ['fastmcp', 'toolframe-fastmcp'],
+    ['mcp', 'toolframe-mcp'],
+    ['mcp-auth', 'toolframe-mcp-auth'],
+    ['scheduler', 'toolframe-scheduler'],
+  ]);
+  for (const id of packages.keys()) await page(directory, `plugins/${id}`);
+  await page(directory, 'sdk/mcp');
+  await publishAgentDocuments({ directory, site });
+  const index = await readFile(resolve(directory, 'llms.txt'), 'utf8');
+  for (const [id, name] of packages) {
+    assert.ok(index.includes(`(${base}/plugins/${id}.md): Plugin ID \`${id}\`, package \`${name}\`.`));
+  }
+  assert.equal(index.match(/Plugin ID /g)?.length, packages.size);
+});
+
 test('rejects broken advertised output before writing agent artifacts', async (t) => {
   const directory = await fixture(t);
   await page(directory, '');
