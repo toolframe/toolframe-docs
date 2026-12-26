@@ -40,6 +40,9 @@ is local to the caller, so its code does not need the provider's plugin ID.
 methods that write, including operations that record a history entry.
 `description` explains the operation to callers. Schemas describe its data shape.
 
+For business methods, [typed services](../typed-services/) can generate these
+schemas from Python annotations. You can keep handwritten methods in the same service.
+
 ## Declare a visitor permission
 
 Save this permission check as `check_permissions.py` in the word-counter package
