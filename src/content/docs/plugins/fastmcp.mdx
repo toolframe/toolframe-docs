@@ -39,6 +39,20 @@ For resources, prompts and interactive views, see [Publish MCP resources, prompt
 
 A connected client sees only the resources permitted by its identity. Its tool list can be empty. Check that the business plugin is enabled and that the client's grant includes the tool's required scopes.
 
+## Use a local CLI client
+
+If `toolframe --help` lists `mcp`, the launcher can open a fresh client connection to the running application's `/mcp` endpoint. Keep Core listening on loopback or a wildcard address. Direct Python installations need the matching `toolframe-core[mcp]` extra and use the `toolframe-core` executable.
+
+```sh
+toolframe --home ./my-app mcp list --json
+toolframe --home ./my-app mcp describe entry-register__list_entries --json
+printf '%s\n' '{"limit":5}' | toolframe --home ./my-app mcp call entry-register__list_entries --stdin --json
+```
+
+Leave `TOOLFRAME_MCP_KEY` unset for public access. In protected mode, inject an existing [MCP key](../mcp-auth/) through that environment variable for the client process. Keep the key out of arguments. The CLI uses no management credentials and issues no keys.
+
+List tools again after a reload or key change. Describe returns the visible tool's schemas. Supply one JSON object on standard input for a call. Read `content` and `structuredContent` on success, or `error.code` on failure. The default timeout is 30 seconds. Calls are never automatically resent. When `error.details.outcome_unknown` is true, check the stored result before trying again.
+
 ## Publish an equipment lookup
 
 This example assumes your plugin already provides an `equipment.items` service with a read-only `lookup` method. Add a resource to expose it.

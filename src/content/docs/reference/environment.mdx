@@ -47,6 +47,16 @@ and command-line precedence.
 
 <section>
 
+### Authenticate a local MCP client
+
+| Variable | Default when unset | Who uses it and why |
+| --- | --- | --- |
+| `TOOLFRAME_MCP_KEY` | No bearer key. | The [MCP CLI](../../plugins/fastmcp/#use-a-local-cli-client) sends this existing key to the local application's `/mcp` endpoint. Protected mode requires a key. |
+
+</section>
+
+<section>
+
 ### Override Dashboard access
 
 | Variable | Default when unset | Who uses it and why |
@@ -163,7 +173,7 @@ the native launcher should configure its wheelhouse and runtime options instead.
 Core expands the literal `${TOOLFRAME_HOME}` marker in saved package locks to
 the application home selected by `--home`.
 
-Core filters `TOOLFRAME_CORE_*`, `TOOLFRAME_ACCESS_MODE`, `TOOLFRAME_LOGGING_*`, `TOOLFRAME_PLUGIN__*`,
+Core filters `TOOLFRAME_MCP_KEY`, `TOOLFRAME_CORE_*`, `TOOLFRAME_ACCESS_MODE`, `TOOLFRAME_LOGGING_*`, `TOOLFRAME_PLUGIN__*`,
 `PYTHONPATH`, and `PYTHONHOME` when preparing environments for package builds,
 preflight, and workers. It also removes inherited telemetry configuration before
 applying any host-selected worker telemetry settings. Runtime workers receive
