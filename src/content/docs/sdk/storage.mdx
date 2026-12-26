@@ -160,6 +160,11 @@ Expect four passing tests. The new test uses a mocked transport to check SQL
 routing, parameters, and result shapes. Actual persistence requires a running
 SQL provider and a managed store.
 
+To check the updated wheel before changing your application, repeat the
+[isolated plugin test](../authoring/#test-the-installed-plugin-in-isolation).
+Testkit installs `toolframe-sql-sqlite==0.4.2` for this plugin's SQL dependency
+and removes the temporary database when the test ends.
+
 ## Run with a storage provider
 
 With the tutorial application running and your terminal in the package directory,
