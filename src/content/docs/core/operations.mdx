@@ -50,6 +50,14 @@ In the Dashboard, open **Plugin management**. Its table shows **Enabled**, **Sta
 
 If the CLI cannot connect, confirm that `serve` is still running against the same home. If the browser still uses an old address after a port-`0` restart, run `open` again. If startup reports an invalid configuration, preserve the application's state, correct `toolframe.toml`, and retry.
 
+### Follow a suggested command
+
+When an error or diagnosis includes `location`, check the indicated file, key, environment variable or plugin. For a missing service, inspect the binding and provider state. In JSON, each suggested action supplies `argv`, `purpose`, `required_scopes` and `changes_state`. Pass the argument array directly to a process runner so a path containing spaces stays intact.
+
+- `status` and `operation status ID` require `system.plugins.read` and only read state. Reading a failed operation returns its original failure code.
+- `plan` requires `system.plugins.manage` and records a new plan. Review it after a stale preview.
+- `migrate plan ID` requires `system.migrations.manage` and saves migration information. Use it to review a pending migration. A forward repair means the store may already have changed. Inspect the original store and provider first.
+
 ## Inspect running contracts
 
 With a Core installation that lists `context` in `toolframe --help`, look up a plugin or an exact tool name.
