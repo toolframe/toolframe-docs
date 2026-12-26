@@ -72,6 +72,30 @@ Omit both filters for the full report. Validate `schema_version: 1` responses ag
 
 Follow `tools[].target_owner`, `service` and `method` into `methods` for the selected contract. Check the input and output schemas, `read_only`, and the required scopes. Internal methods cannot be called directly. The existing management token grants diagnostic access through `system.plugins.read`. The reported principal and grants describe the management request. Use an MCP client to check the tools available to a particular key.
 
+## Read MCP resources and render prompts
+
+Run `toolframe mcp --help` to check for the `resource` and `prompt` commands. They connect to the running application's `/mcp` endpoint. For protected access, inject an existing MCP key into `TOOLFRAME_MCP_KEY` for the CLI process. The client never issues a key or uses the management token.
+
+```sh
+toolframe --home ./my-app mcp resource list --json
+toolframe --home ./my-app mcp resource templates --json
+toolframe --home ./my-app mcp prompt list --json
+```
+
+The three commands follow every page and return `resources`, `resourceTemplates` and `prompts` arrays. An empty array means no entries are visible. A server without the requested capability or method, including template listing, returns `mcp_unsupported` (exit 4).
+
+Choose a URI and prompt from your provider. For example, a reading list might offer these commands.
+
+```sh
+toolframe --home ./my-app mcp resource read reading://list/summary --json
+printf '%s\n' '{"topic":"space"}' | toolframe --home ./my-app mcp prompt get discuss --stdin --json
+```
+
+- Expand a template into a concrete URI before running `read`. The URI can be absent from the fixed resource list. Inspect `contents` for the URI, optional `mimeType` and either `text` or a base64 `blob`.
+- Pass `get` the exact prompt name. Send a single JSON object containing string values on stdin. Use `{}` for no arguments. Missing required arguments, extra arguments and non-string values return `invalid_input` (exit 2). Read the rendered `messages` and optional `description`.
+
+Use `--timeout SECONDS` to change the 30-second deadline. Each read or render is sent at most once. The CLI omits `_meta` and redacts recognized credentials. With `--json`, inspect `error.code` on stdout if the command fails.
+
 ## Reload a plugin with a preview
 
 Use a lifecycle preview when you want to reload Entry Register or change its availability. The preview shows which plugins the operation affects before workers change.
