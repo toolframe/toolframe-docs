@@ -27,6 +27,7 @@ export const sidebar = [
       { slug: 'sdk/authoring', label: 'Build a plugin' },
       { slug: 'sdk/contracts', label: 'Services and permissions' },
       { slug: 'sdk/storage', label: 'Store plugin data' },
+      { slug: 'sdk/mcp', label: 'Publish MCP resources and Apps' },
     ],
   },
   {

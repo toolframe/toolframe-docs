@@ -1,0 +1,159 @@
+---
+title: Publish MCP resources, prompts and Apps
+description: Serve packaged files and read-only methods, define a prompt, and connect an MCP tool to an interactive view.
+---
+
+Use the `mcp` provider to expose a plugin's declared tools, resources and
+prompts at one Streamable HTTP endpoint. Apps-capable hosts can also display
+a packaged view beside a tool result. Ordinary tools keep their existing
+names, schemas and results.
+
+## Connect a new application
+
+Use a local `toolframe-mcp` 0.1.0 wheel, Toolframe SDK 0.4.4 and a matching
+Core build that supports MCP presentation contract 1. Set `WHEELS` to the
+absolute directory containing the local wheels. Start that Core build with
+`TOOLFRAME_WHEELHOUSE="$WHEELS"`. For a running application with no other MCP
+provider enabled, use the corresponding Core environment.
+
+```sh
+toolframe-core --home "$APP" plugin add "$WHEELS/toolframe_mcp-0.1.0-py3-none-any.whl" --enable
+toolframe-core --home "$APP" plugin status mcp --json --check
+```
+
+Append `/mcp` to the origin shown by Core. Use the app's
+[MCP access policy](../../plugins/mcp-auth/) and a permitted bearer key for
+protected access. The [FastMCP guide](../../plugins/fastmcp/) applies to
+apps using `fastmcp`. To switch an existing app, follow `docs/migration.md`
+in the `toolframe-mcp` checkout. Only one provider can own the MCP route.
+
+## Publish a file and a prompt
+
+Declare `reading-list.read` in the plugin's authorization scopes. Add these
+resources to its `PluginDefinition.resources`. Include `guide.txt` inside
+the entry point's top-level Python package in the wheel.
+
+```python
+from toolframe_sdk import Resource
+
+guide = Resource(
+    id="guide",
+    kind="mcp.resource",
+    required_scopes=("reading-list.read",),
+    data={
+        "uri": "reading://list/guide",
+        "name": "guide",
+        "description": "How to use the reading list",
+        "mime_type": "text/plain",
+        "path": "guide.txt",
+    },
+)
+
+explore = Resource(
+    id="explore",
+    kind="mcp.prompt",
+    required_scopes=("reading-list.read",),
+    data={
+        "name": "explore",
+        "description": "Suggest an order for the stories",
+        "arguments": [
+            {"name": "topic", "description": "Theme", "required": True},
+        ],
+        "messages": [{"role": "user", "text": "Suggest a reading order for {topic}."}],
+    },
+)
+```
+
+Read `reading://list/guide` with `resources/read`. Get `explore` with
+`prompts/get` and `{"topic":"oceans"}`. Each resource URI and each prompt
+name must be unique across the application.
+
+- Package files as UTF-8 text or set `encoding` to `base64` for binary files.
+  Use relative paths without symbolic links or parent segments. The worker
+  checks each asset against its wheel record. The limit is 256 KiB per
+  decoded resource. The complete worker report must fit a 1 MiB frame.
+  URIs identify resources. They trigger no filesystem lookup or network fetch.
+- Declare every string argument with its name, description and required
+  flag. Static messages accept `user` and `assistant` roles. Only simple
+  declared placeholders are substituted. Double braces represent literal
+  braces. Missing optional arguments become empty strings.
+- To use a dynamic source, replace `path` or `messages` with a `service`
+  and `method` pair targeting a [read-only business method](../contracts/).
+  A resource method receives `{}` and returns text or canonical Base64. A
+  prompt method receives the supplied string arguments and returns a list of
+  role and text objects. The service must belong to the plugin or resolve
+  through an explicit dependency.
+
+## Attach an interactive view
+
+Pair a tool with a packaged `ui://` resource owned by the same plugin.
+This example assumes a `reading-list.books` service with a `list` method
+requiring `reading-list.read` and a declared `reading-list.preview` scope.
+
+```python
+from toolframe_sdk.mcp import APP_MIME_TYPE
+
+view = Resource(
+    id="view",
+    kind="mcp.resource",
+    required_scopes=("reading-list.preview",),
+    data={
+        "uri": "ui://reading-list/list.html",
+        "name": "preview",
+        "description": "Interactive reading list",
+        "mime_type": APP_MIME_TYPE,
+        "path": "list.html",
+    },
+)
+
+tool = Resource(
+    id="list",
+    kind="mcp.tool",
+    title="Reading list",
+    data={
+        "service": "reading-list.books",
+        "method": "list",
+        "ui_uri": "ui://reading-list/list.html",
+        "result_format": "mcp",
+    },
+)
+```
+
+Return the following shape from the method. The tool's optional output
+schema validates `structuredContent`. A service output schema covers the
+whole result.
+
+```json
+{
+  "text": "The Glass Orchard by Avery Wu (8 min)",
+  "structuredContent": {
+    "books": [{"title": "The Glass Orchard", "author": "Avery Wu", "minutes": 8}]
+  },
+  "_meta": {"palette": ["orchard"]}
+}
+```
+
+With `result_format` set to `mcp`, the client receives text, structured data
+and separate component metadata. Keep secrets out of `_meta`. Without that
+explicit format, a dictionary containing the same keys remains an ordinary
+business result.
+
+An [MCP Apps host](https://modelcontextprotocol.io/extensions/apps/build)
+reads `_meta.ui.resourceUri` from the tool descriptor and loads the
+`text/html;profile=mcp-app` resource in a sandbox. Bundle the view's scripts
+and styles with the HTML. The provider declares no external connection or
+resource domains. The `examples/reading-list` directory in `toolframe-mcp`
+contains the full example and an AppBridge test host. Selecting a row updates
+model context. A text client can use the first field alone.
+
+## Check access and reloads
+
+Core checks both listing and direct requests. The tool and its UI require
+the combined tool, method and view scopes. In this example a reader can
+use the guide and prompt. The tool and view also require preview access.
+
+Follow `nextCursor` to the end of each list. Reinitialize after changing
+identity, replacing the catalog or restarting Core. Updating only the backend
+can preserve sessions. The provider supports fixed URIs and explicit reads.
+Resource templates, subscriptions, completions and change notifications are
+unavailable. The Dashboard keeps its own embedding restrictions.
