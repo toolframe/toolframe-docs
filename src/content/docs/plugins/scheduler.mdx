@@ -135,8 +135,13 @@ call `jobs.queue` v1 itself. With Jobs 0.2.1, use the event ID as `logical_key`
 and keep the handler, payload, and retry settings stable. Finish the event
 as `enqueued` with the returned `job_id`. Look up the job to check its outcome.
 
+Try the [Scheduled Report Jobs example](https://github.com/toolframe/toolframe-scheduler/blob/v0.1.0/examples/scheduled-report/README.md#optional-jobs-handoff)
+with `fail_first = true`. The `queued` job fails after one attempt. The
+`safe` job succeeds on its second attempt. Both Scheduler events stay
+`enqueued` because Jobs accepted the work.
+
 If the enqueue response or acknowledgement is lost, let the lease expire
 and reclaim the same event with a fresh token. Repeat the same enqueue and
 retain the Jobs record through recovery to avoid a duplicate job. Use `never`
-by default. Choose `safe` retries only for idempotent work. A single transaction cannot
-cover Scheduler, Jobs, and external side effects.
+by default. Choose `safe` retries only for idempotent work. A single transaction
+cannot cover Scheduler, Jobs, and external side effects.
