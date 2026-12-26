@@ -26,6 +26,7 @@ export const sidebar = [
     items: [
       { slug: 'sdk', label: 'How plugins work' },
       { slug: 'sdk/authoring', label: 'Build a plugin' },
+      { slug: 'testkit', label: 'Test an installed plugin' },
       { slug: 'sdk/contracts', label: 'Services and permissions' },
       { slug: 'sdk/typed-services', label: 'Typed services' },
       { slug: 'sdk/storage', label: 'Store plugin data' },

@@ -117,6 +117,14 @@ test('publishes async rendered content and groups every guide exactly once in ll
   assert.deepEqual(result.files.sort(), ['index.md', 'core.md', 'core/operations.md', 'sdk.md', 'plugins.md', 'plugins/web.md', 'reference/environment.md', 'llms.txt'].sort());
 });
 
+test('groups Testkit with SDK guides without listing it as a plugin', async (t) => {
+  const directory = await fixture(t);
+  await page(directory, 'testkit', { title: 'Test an installed plugin' });
+  const guides = await discoverAgentGuides({ directory, site });
+  assert.equal(guides[0].group, 'SDK');
+  assert.equal(guides[0].markdownUrl, `${base}/testkit.md`);
+});
+
 test('decodes rendered titles and descriptions and escapes index labels', async (t) => {
   const directory = await fixture(t);
   await page(directory, '', { title: 'Tools &amp; [guides]', description: 'Read &quot;Core&quot; &amp; SDK.' });

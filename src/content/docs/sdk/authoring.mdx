@@ -141,17 +141,12 @@ and output explicitly. It does not exercise Core's worker or admission checks.
 
 ## Test the installed plugin in isolation
 
-Run `toolframe test --help` to check that your Core build supports the command.
-Core uses uv to install `toolframe-testkit[pytest]==0.3.0`, the default adapter,
-in a temporary environment only when a test starts. Use only trusted plugins,
-tests, wheels, and adapters. They run with your user permissions.
-
-From `word-count`, test the current directory. The examples use a local
-Testkit 0.3.0 wheel in `../wheels`. Omit `--find-links ../wheels` if your
-package index provides that version.
+From `word-count`, use Toolframe 0.10.0 to check the local project with
+[Testkit 0.3.0](../../testkit/). Use only trusted code. Tests, plugins, and
+adapters run with your user permissions.
 
 ```sh
-toolframe test --find-links ../wheels
+toolframe test .
 ```
 
 The command ignores `--home`. Testkit starts a separate application with fresh
@@ -182,23 +177,14 @@ file, directory, or node ID relative to the directory where you run the command.
 
 ```sh
 toolframe test ./dist/toolframe_word_count-0.1.0-py3-none-any.whl \
-  --find-links ../wheels --pytest tests/installed.py::test_count_is_private --json
+  --pytest tests/installed.py::test_count_is_private --json
 ```
 
 Core rejects the public call because `count` is internal. Expect one JSON object
 with `status` set to `passed` and `exit_code` set to `0`. On failure, read
 `summary` and follow `log_directory` to the redacted logs when available.
-Use `--timeout` to change the 120-second limit.
-
-For the same setup in Python, install [Testkit](https://github.com/toolframe/toolframe-testkit)
-0.3.0 in your test environment and use the
-`toolframe_testkit.installed_application(".")` context manager.
-
-### Use another adapter
-
-Pass `--adapter` a package name, `name==version`, or a local wheel path.
-The package must provide the `toolframe-test-adapter` command. Core installs
-only the selected adapter and never falls back to Testkit.
+See [Testkit](../../testkit/) for exit codes, timeouts, local wheels, the
+Python harness, and replacement adapters.
 
 ## Validate it in an application
 

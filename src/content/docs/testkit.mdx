@@ -1,0 +1,88 @@
+---
+title: Test an installed plugin
+description: Run toolframe test with Testkit, select a pytest check, or use the Python harness to inspect a disposable application.
+---
+
+Run this command in a trusted plugin project with the
+[Toolframe launcher](../core/quick-start/) 0.10.0 and uv.
+
+```sh
+toolframe test . --json
+```
+
+Look for `status` set to `passed` and the checks `installation`, `contract`,
+and `readiness`. The default run makes no business calls and skips pytest
+discovery. You can also pass a local wheel in place of `.`.
+
+Core installs `toolframe-testkit[pytest]==0.3.0` in a temporary environment
+for this command. Testkit starts a private application with fresh credentials
+on a loopback port, verifies the active candidate, then stops the processes
+and removes the home. The command ignores `--home`. Run only trusted code
+because plugins, adapters, and tests have your operating system permissions.
+
+## Exercise a specific behavior
+
+Save a test in `tests/test_plugin.py`. The fixture provides the same
+application that passed the installation checks.
+
+```python title="tests/test_plugin.py"
+def test_ready(toolframe_application):
+    assert toolframe_application.status()["ready"]
+```
+
+```sh
+toolframe test . --pytest tests/test_plugin.py::test_ready --json
+```
+
+Select one file, directory, or node ID relative to the directory where you
+run the command, even when installing a wheel. All selected tests share the
+application. Add an assertion about your plugin, such as the
+[word counter’s access check](../sdk/authoring/#check-that-the-method-stays-private).
+Run pytest directly for suites that depend on project flags or extra plugins.
+
+## Use the Python harness
+
+With `toolframe-core` or `toolframe` on your path, save this file in the
+plugin project. The context manager checks readiness and cleans up on exit.
+
+```python title="check_install.py"
+from toolframe_testkit import installed_application
+
+with installed_application(".") as app:
+    assert app.status()["ready"]
+    print(app.plugin_id)
+```
+
+```sh
+uv run --with toolframe-testkit==0.3.0 python check_install.py
+```
+
+Testkit can add `toolframe-sql-sqlite==0.4.2` for `toolframe.sql`. If a
+different service is missing, use [ApplicationHarness](https://github.com/toolframe/toolframe-testkit/blob/main/docs/harness.md#compose-an-application)
+to install the providers your plugin needs.
+
+## Interpret failures
+
+Check `summary` and `log_directory` in the JSON report. Testkit retains
+redacted logs under `build/toolframe-testkit/` by default. Use
+`--output-directory DIR` to change the parent directory.
+
+| Exit code | Meaning |
+| --- | --- |
+| `0` | All requested checks passed. |
+| `1` | An assertion failed. |
+| `2` | Setup, input, or adapter error, including a pytest selection that found no tests. |
+| `124` | Timeout. Adapter installation and the test run each get 120 seconds by default. Set `--timeout SECONDS` to adjust them. |
+| `130` | Interrupted. Allow time for cleanup before starting another run. |
+
+For local packages, repeat `--find-links DIR` as needed. An offline run with
+`toolframe --offline --wheelhouse DIR test .` needs the launcher runtime and
+all required wheels, including the build backend for a source project.
+
+## Choose another adapter
+
+Pass `--adapter` a trusted package name, exact `name==version`, or local wheel.
+The distribution must own a `toolframe-test-adapter` command that implements
+[Core’s adapter protocol](https://github.com/toolframe/toolframe-core/blob/main/docs/plugin-testing.md#adapter-protocol-v1).
+Core installs only the selected adapter and its dependencies. If it fails,
+the command reports the failure without trying Testkit.
