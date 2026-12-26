@@ -79,6 +79,11 @@ For local packages, repeat `--find-links DIR` as needed. An offline run with
 `toolframe --offline --wheelhouse DIR test .` needs the launcher runtime and
 all required wheels, including the build backend for a source project.
 
+For the Python harness, set `TOOLFRAME_OFFLINE=1` and pass the wheel directory
+explicitly, for example `installed_application(".", find_links=["../wheels"])`.
+The private app has its own uv cache. A backend available only in your
+regular cache can still cause setup to fail.
+
 ## Choose another adapter
 
 Pass `--adapter` a trusted package name, exact `name==version`, or local wheel.
