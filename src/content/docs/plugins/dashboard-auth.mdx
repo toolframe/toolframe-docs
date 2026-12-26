@@ -55,6 +55,12 @@ The default Core configuration selects `dashboard-auth` as the login presentatio
 
 Core supplies an operator with the authority to manage these screens. A business-only password does not gain administration permissions merely by opening their URLs. Changing access policies also requires `system.settings.manage`.
 
+On **Access passwords**, check **Access by entrance** for a
+[`TOOLFRAME_ACCESS_MODE` override](../../reference/environment/#override-dashboard-access).
+While it is active, **Saved Dashboard access** changes the mode that Core will
+use after you restart it without the variable. You can still update local
+control and the authentication failure policy for the running application.
+
 ## Follow up after granting access
 
 For a password grant, use the [password workflow](../auth/#issue-a-read-only-password) and test it in a separate browser session. The **Password records** table shows its expiry and use times without exposing the original password.

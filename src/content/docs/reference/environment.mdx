@@ -47,6 +47,38 @@ and command-line precedence.
 
 <section>
 
+### Override Dashboard access
+
+| Variable | Default when unset | Who uses it and why |
+| --- | --- | --- |
+| `TOOLFRAME_ACCESS_MODE` | The saved `[access].mode` in `toolframe.toml`, which defaults to `public`. | Core reads `public` or `protected` once at startup. Any other value, including an empty string, stops startup. |
+
+For a local demo, start a stopped application on loopback. Anyone who can reach
+it can use all business scopes, including writes.
+
+```sh
+TOOLFRAME_ACCESS_MODE=public toolframe --home ./my-app serve --host 127.0.0.1
+```
+
+Use `TOOLFRAME_ACCESS_MODE=protected` to require sign-in under the
+[existing access policy](../../plugins/auth/#set-the-boundary-explicitly).
+Keep `failure_mode = "closed"` to deny access during authentication outages.
+Direct local control, management permissions, MCP and Web apps that explicitly
+require authentication keep their own rules.
+
+Check `toolframe --home ./my-app --json status` in another terminal. Under
+`access`, compare `configured` (saved), `environment_mode` (override) and
+`mode` (effective). Published Core versions through 0.9.1 ignore the variable.
+Confirm that `environment_mode` matches your choice before relying on it.
+
+The override survives `apply` and plugin reloads. Core leaves the saved mode
+unchanged unless you edit the policy or create the first password. Restart
+without the variable to use the latest saved mode.
+
+</section>
+
+<section>
+
 ### Override foreground logging
 
 Each variable below overrides one matching field in the application's logging
@@ -131,7 +163,7 @@ the native launcher should configure its wheelhouse and runtime options instead.
 Core expands the literal `${TOOLFRAME_HOME}` marker in saved package locks to
 the application home selected by `--home`.
 
-Core 0.9.0 filters `TOOLFRAME_CORE_*`, `TOOLFRAME_LOGGING_*`, `TOOLFRAME_PLUGIN__*`,
+Core filters `TOOLFRAME_CORE_*`, `TOOLFRAME_ACCESS_MODE`, `TOOLFRAME_LOGGING_*`, `TOOLFRAME_PLUGIN__*`,
 `PYTHONPATH`, and `PYTHONHOME` when preparing environments for package builds,
 preflight, and workers. It also removes inherited telemetry configuration before
 applying any host-selected worker telemetry settings. Runtime workers receive
